@@ -48,4 +48,10 @@ else
 	check "Go: Lint" "golangci-lint run"
 	check "Test" "go test -race -cover ./..."
 	check "Build" "goreleaser build --snapshot --clean"
+
+	if command -v sshd >/dev/null || [[ -x /usr/sbin/sshd ]]; then
+		check "Remote: Localhost" "bats cmd/preflight/.tests/remote"
+	else
+		skip "Remote: Localhost" "Needs sshd, which stands in for a second machine."
+	fi
 fi

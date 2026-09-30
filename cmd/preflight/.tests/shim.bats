@@ -279,6 +279,26 @@ check "Greets" "greet"'
 	[[ "$output" == *"Each check's output is in "*"preflight-"* ]]
 }
 
+@test "runs a check locally where its destination is unset" {
+	write script 'check "Far" "echo ran here" --remote macos --remote-setup "false"'
+
+	PREFLIGHT_REMOTE_MACOS=" " run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"ran here"* ]]
+}
+
+@test "runs a group locally where its destination is unset" {
+	write inner 'check "Inner" "true"'
+	write script 'group "Far" "./inner" --remote macos'
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$(uncoloured)" == *"PASS 0   Inner"* ]]
+	[ "$(grep -c "Summary" <<<"$output")" -eq 1 ]
+}
+
 @test "an interrupt stops the script rather than only the check" {
 	write script 'check "Slow" "sleep 5"; check "After" "echo AFTER"'
 
@@ -295,6 +315,21 @@ check "Greets" "greet"'
 	[[ "$(sed 's/\x1b\[[0-9;]*m//g' out)" == *"FAIL "*" Slow"* ]]
 }
 
+@test "an interrupt stops the script during a check given --remote" {
+	write script 'check "Slow" "sleep 5" --remote nowhere; check "After" "echo AFTER"'
+
+	set -m
+	./script >out 2>&1 &
+	local running=$!
+	sleep 1
+	kill -INT -- "-$running"
+	local code=0
+	wait "$running" || code=$?
+
+	[ "$code" -eq 130 ]
+	[[ "$(cat out)" != *"AFTER"* ]]
+}
+
 @test "stopping preflight check stops the command it runs" {
 	write script 'preflight check "Slow" "sleep 2; touch finished" & echo $! >checker; wait'
 
@@ -309,12 +344,22 @@ check "Greets" "greet"'
 
 @test "a check whose output could not be saved fails" {
 	[[ "$(uname)" == Linux ]] || skip "Needs a /dev/full that refuses writes."
-	write script 'check "Talks" "echo hello" >/dev/full'
+	write script 'check "Talks" "echo hello" >/dev/full
+check "Talks too" "echo hello" --remote unset >/dev/full'
 
 	run ./script
 
 	[ "$status" -eq 1 ]
-	[ "$(grep -c "^FAIL 2" <<<"$(uncoloured)")" -eq 1 ]
+	[ "$(grep -c "^FAIL 2" <<<"$(uncoloured)")" -eq 2 ]
+}
+
+@test "a fresh bash fails a pipeline as the script's own shell does" {
+	write script 'check "Here" "false | true"; check "Fresh" "false | true" --remote unset'
+
+	run ./script
+
+	[[ "$(uncoloured)" == *"FAIL 1 Here"* ]]
+	[[ "$(uncoloured)" == *"FAIL 1 Fresh"* ]]
 }
 
 @test "a refused check runs nothing, even where errexit is off" {

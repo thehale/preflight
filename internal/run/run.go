@@ -17,6 +17,8 @@ type Run struct {
 	SkipsAreFailures bool      `json:"skipsAreFailures"`
 	Verbose          bool      `json:"verbose"`
 	Started          time.Time `json:"started"`
+	Depth            int       `json:"depth,omitempty"`
+	Columns          int       `json:"columns,omitempty"`
 }
 
 const settings = "run.json"

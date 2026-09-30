@@ -12,6 +12,7 @@ import (
 	"github.com/thehale/preflight/internal/run"
 	"github.com/thehale/preflight/internal/shim"
 	"github.com/thehale/preflight/internal/transcript"
+	"github.com/thehale/preflight/machine"
 )
 
 type Session struct {
@@ -49,6 +50,14 @@ func (s *Session) Dir() string {
 
 func (s *Session) Shim(args []string) string {
 	return shim.For(s.dir, args)
+}
+
+func (s *Session) On(m machine.Machine) *Session {
+	if m.Destination() == "" {
+		return s
+	} else {
+		return &Session{dir: s.dir, place: there{m}}
+	}
 }
 
 func (s *Session) Check(name, command string) error {

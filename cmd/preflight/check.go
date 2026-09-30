@@ -3,15 +3,26 @@
 
 package main
 
-import "github.com/thehale/preflight/session"
+import (
+	"errors"
+
+	"github.com/thehale/preflight/internal/flags"
+	"github.com/thehale/preflight/machine"
+	"github.com/thehale/preflight/session"
+)
 
 func check(args []string) (int, error) {
 	return run(args, (*session.Session).Check)
 }
 
 func run(args []string, runs func(s *session.Session, name, command string) error) (int, error) {
-	if err := exactly(args, 2); err == nil {
-		return current(func(s *session.Session) (int, error) { return status(runs(s, args[0], args[1])) })
+	named, rest, unnamed := flags.Option(args, "--remote")
+	setup, rest, unset := flags.Option(rest, "--remote-setup")
+	usage := exactly(rest, 2)
+
+	if err := errors.Join(unnamed, unset, usage); err == nil {
+		on := machine.Named(named, setup)
+		return current(func(s *session.Session) (int, error) { return status(runs(s.On(on), rest[0], rest[1])) })
 	} else {
 		return 2, err
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/thehale/preflight/machine"
 	"github.com/thehale/preflight/session"
 )
 
@@ -44,6 +45,14 @@ func expect(t *testing.T, summary string, lines ...string) {
 		if !strings.Contains(summary, line) {
 			t.Errorf("output lacks %q:\n%s", line, summary)
 		}
+	}
+}
+
+func TestOnTheLocalMachineIsTheSameSession(t *testing.T) {
+	s := opened(t)
+
+	if s.On(machine.Local()) != s {
+		t.Error("On(machine.Local()) made a second session, want the same one")
 	}
 }
 

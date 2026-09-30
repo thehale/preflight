@@ -4,6 +4,7 @@
 package terminal
 
 import (
+	"cmp"
 	"os"
 
 	"github.com/mattn/go-isatty"
@@ -25,7 +26,7 @@ func Of(session string) Display {
 	if settings.Verbose {
 		return Display{}
 	} else {
-		return Here()
+		return Display{Columns: cmp.Or(settings.Columns, Here().Columns)}
 	}
 }
 

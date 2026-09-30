@@ -51,6 +51,10 @@ func (e *Entry) Log() string {
 	return filepath.Join(e.Dir, "log")
 }
 
+func (e *Entry) SetupLog() string {
+	return filepath.Join(e.Dir, "setup.log")
+}
+
 type Check struct {
 	Entry
 }

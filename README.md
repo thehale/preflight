@@ -23,6 +23,8 @@ A cross-platform local CI runner.
 - **Robust feedback for humans and coding agents**: Local checks can improve
   iteration speed.
 - **Plain old Bash**: Use a real scripting language instead of YAML.
+- **Delegate to other machines**: Pass build steps to run on ssh-accessible
+  Windows, macOS or Linux machines.
 
 ## Quickstart
 
@@ -43,6 +45,28 @@ skip "Windows: Sign" "Needs the code-signing certificate."
 
 # Call out to another `preflight` script as a nested set of checks
 group "Android" "bin/android/ci"
+
+# Delegate OS specific tasks to a remote machine.
+check "iOS: Build" "bin/ios/build" --remote ios --remote-setup "bin/setup ios"
+group "macOS" "bin/macos/ci" --remote macos --remote-setup "bin/setup macos"
+```
+
+```console
+$ bin/ci
+...
+==> Summary <==
+
+PASS 0 Bash: Lint git ls-files '*.sh' | xargs shellcheck (0.21s)
+SKIP - Windows: Sign Needs the code-signing certificate. (-)
+PASS 0 Android bin/android/ci (41.07s)
+PASS 0   Android: Test ./gradlew test (40.95s)
+PASS 0 iOS: Build bin/ios/build (84.12s)
+PASS 0 macOS bin/macos/ci (63.40s)
+PASS 0   macOS: Test swift test (58.12s)
+TOTAL (189.05s)
+
+No checks failed. This machine could not run the ones marked SKIP.
+Each check's output is in /tmp/preflight-2892429638
 ```
 
 A check runs in the script's own shell, and a failure does not stop the
@@ -69,6 +93,30 @@ go install github.com/thehale/preflight/cmd/preflight@latest
 On Windows, preflight runs in Git Bash.
 
 ## Configuration
+
+### Remote Machines
+
+`--remote NAME` runs a check or group on the machine that
+`PREFLIGHT_REMOTE_NAME` names, in the gitignored `mise.local.toml`:
+
+```toml
+[env]
+PREFLIGHT_REMOTE_MACOS = "you@your-mac:Work/you/preflight"
+```
+
+preflight pushes the current commit to a checkout it owns there, runs the
+setup, then runs the command. Unset, the command runs here instead. If the
+address is malformed, or the machine cannot be reached, delivered to or set
+up, the command never runs and its row fails with 125, the code `env` and
+`timeout` use when they fail before running a command.
+
+The far machine needs `bash`, `git`, `tar` and `preflight` on its PATH, which
+the setup can install. On Windows, its ssh server's default shell must be Git
+Bash.
+
+```bash
+PREFLIGHT_REMOTE=0 bin/ci               # keep every --remote here
+```
 
 ### Without `eval`
 

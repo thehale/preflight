@@ -26,7 +26,7 @@ func Read(session string) (Rows, error) {
 func depthOf(session string) (int, error) {
 	joined, err := Of(session)
 	if err == nil {
-		return levels(joined.Dir, session), nil
+		return joined.Depth + levels(joined.Dir, session), nil
 	} else {
 		return 0, err
 	}
