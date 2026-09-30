@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Joseph Hale
+# SPDX-License-Identifier: MPL-2.0
+
+# Usage: cd to the repository; source bin/lib/dogfood
+
+go build -o build/ ./cmd/preflight
+PATH="$PWD/build:$PATH"

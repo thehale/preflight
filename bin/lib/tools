@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Joseph Hale
+# SPDX-License-Identifier: MPL-2.0
+
+# Usage: source bin/lib/tools
+#
+# Puts the tools mise installs, and the variables mise.toml sets, into this
+# script's environment. Without it the scripts only work in a shell that has
+# already activated mise, which rules out cron, CI, and anyone who just
+# cloned the repo.
+
+if command -v mise >/dev/null 2>&1; then
+	if ! tools="$(mise env -s bash)"; then
+		echo "Every check below would run without the tools mise installs. Fix the above, or run bin/setup." >&2
+		exit 1
+	fi
+	eval "$tools"
+fi
