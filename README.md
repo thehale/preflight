@@ -108,7 +108,8 @@ preflight pushes the current commit to a checkout it owns there, runs the
 setup, then runs the command. Unset, the command runs here instead. If the
 address is malformed, or the machine cannot be reached, delivered to or set
 up, the command never runs and its row fails with 125, the code `env` and
-`timeout` use when they fail before running a command.
+`timeout` use when they fail before running a command. Give each machine a
+checkout of its own.
 
 The far machine needs `bash`, `git`, `tar` and `preflight` on its PATH, which
 the setup can install. On Windows, its ssh server's default shell must be Git

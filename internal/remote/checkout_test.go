@@ -49,3 +49,12 @@ func TestParseWantsACheckout(t *testing.T) {
 		}
 	}
 }
+
+func TestKeyNamesOneCheckoutOneWay(t *testing.T) {
+	want := remote.Checkout{Host: "localhost", Path: "/tmp/far"}.Key()
+	for _, path := range []string{"/tmp/far/.", "/tmp/far/", "/tmp/elsewhere/../far"} {
+		if got := (remote.Checkout{Host: "localhost", Path: path}).Key(); got != want {
+			t.Errorf("Key for %q = %q, want %q", path, got, want)
+		}
+	}
+}

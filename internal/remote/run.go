@@ -20,7 +20,10 @@ func Run(destination string, setup Setup, stop *process.Stop, work func(far Chec
 }
 
 func (c Checkout) run(setup Setup, stop *process.Stop, work func(far Checkout) int) int {
-	err := steps(nil,
+	release, err := c.hold(stop)
+	defer release()
+
+	err = steps(err,
 		func() error { return c.deliver(os.Stderr, stop) },
 		stop.Err,
 		func() error { return setup.run(c, stop) },

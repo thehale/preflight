@@ -266,6 +266,24 @@ commit() {
 	[ ! -e "$FAR/.git/preflight/runs/stopped" ]
 }
 
+@test "two repositories run at once without waiting on each other" {
+	local one="$BATS_TEST_TMPDIR/one" two="$BATS_TEST_TMPDIR/two"
+	for repo in "$one" "$two"; do
+		git init --quiet "$repo"
+		(cd "$repo" && write script "check \"Far\" \"true\" --remote localhost:$repo-far --remote-setup \"sleep 2\"" && commit)
+	done
+
+	(cd "$one" && ./script >out 2>&1) &
+	(cd "$two" && ./script >out 2>&1) &
+	local started=$SECONDS
+	wait
+
+	((SECONDS - started < 4))
+	[[ "$(cat "$one/out" "$two/out")" != *"Waiting for another run"* ]]
+	[[ "$(cat "$one/out")" == *"All checks passed"* ]]
+	[[ "$(cat "$two/out")" == *"All checks passed"* ]]
+}
+
 @test "a remote group run from a terminal runs, fails and spins on the far side" {
 	script --version 2>/dev/null | grep -q util-linux || skip "Needs util-linux's script, to give the script a terminal."
 	write inner 'check "Slow" "echo far one; sleep 0.5; exit 3"'

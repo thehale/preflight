@@ -40,6 +40,10 @@ func parsed(destination string) (Checkout, error) {
 	}
 }
 
+func (c Checkout) Key() string {
+	return c.Host + " " + c.Port + " " + path.Clean(c.path())
+}
+
 func (c Checkout) URL() string {
 	if c.Port == "" {
 		return c.Host + ":" + c.Path
