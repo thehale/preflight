@@ -3,10 +3,14 @@
 
 package session
 
+import "github.com/thehale/preflight/internal/flags"
+
 type Options struct {
+	SkipsAreFailures bool
 }
 
 func Settings(args []string) (Options, []string) {
 	var options Options
+	options.SkipsAreFailures, args = flags.Toggle(args, "--skips-are-failures")
 	return options, args
 }

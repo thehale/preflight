@@ -12,8 +12,9 @@ import (
 )
 
 type Run struct {
-	Dir     string    `json:"-"`
-	Started time.Time `json:"started"`
+	Dir              string    `json:"-"`
+	SkipsAreFailures bool      `json:"skipsAreFailures"`
+	Started          time.Time `json:"started"`
 }
 
 const settings = "run.json"

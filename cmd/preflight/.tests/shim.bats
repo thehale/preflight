@@ -78,6 +78,35 @@ check "Greets" "greet"'
 	[[ "$output" == *"stopped early, with exit code 1"* ]]
 }
 
+@test "a skip is neither a pass nor a failure" {
+	write script 'skip "Later" "Needs a Mac."'
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"SKIP"* ]]
+	[[ "$output" == *"Needs a Mac."* ]]
+}
+
+@test "a run holding a skip does not claim everything passed" {
+	write script 'check "Ran" "true"; skip "Later" "Needs a Mac."'
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"All checks passed"* ]]
+	[[ "$output" == *"No checks failed"* ]]
+}
+
+@test "keeps a skip to one row however long the reason" {
+	write script 'skip "Later" "$(printf "one\ntwo")"'
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[ "$(grep -c "one two" <<<"$output")" -eq 1 ]
+}
+
 @test "prints no summary for a script that ran nothing" {
 	write script 'true'
 

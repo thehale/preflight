@@ -64,3 +64,23 @@ func (c *Check) Status() Status {
 func (e *Entry) broke() bool {
 	return e.Result == nil || e.Result.Code != 0
 }
+
+type Skip struct {
+	Entry
+}
+
+func NewSkip(name, reason string) *Skip {
+	return &Skip{Entry: Entry{Name: name, Detail: reason}}
+}
+
+func (*Skip) Status() Status {
+	return Skipped
+}
+
+func (*Skip) Heading() string {
+	return "skipped"
+}
+
+func (*Skip) Ran() bool {
+	return false
+}

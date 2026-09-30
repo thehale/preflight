@@ -19,7 +19,7 @@ type Session struct {
 }
 
 func Open(env []string, options Options) (*Session, error) {
-	settings := run.Run{}
+	settings := run.Run{SkipsAreFailures: options.SkipsAreFailures}
 	dir, err := run.Create(settings)
 	return &Session{dir: dir, place: here{}}, err
 }
@@ -79,6 +79,10 @@ func (s *Session) Begin(row *Row) error {
 
 func (s *Session) ActiveRow() *Row {
 	return &Row{session: s}
+}
+
+func (s *Session) Skip(name, reason string) error {
+	return transcript.Skip(s.dir, run.NewSkip(name, reason))
 }
 
 func (s *Session) Finish(code int) int {

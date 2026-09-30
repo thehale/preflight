@@ -37,3 +37,11 @@ func end(args []string) (int, error) {
 		return 2, errUsage
 	}
 }
+
+func skip(args []string) (int, error) {
+	if err := exactly(args, 2); err == nil {
+		return current(func(s *session.Session) (int, error) { return status(s.Skip(args[0], args[1])) })
+	} else {
+		return 2, err
+	}
+}

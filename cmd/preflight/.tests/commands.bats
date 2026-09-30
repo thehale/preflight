@@ -50,3 +50,22 @@ preflight end "${PIPESTATUS[0]}"'
 	[[ "$(uncoloured)" == *"PASS 0 Greets"* ]]
 	[ "$(cat preflight-*/001-greets/log)" == "hello from the script" ]
 }
+
+@test "preflight skip records a check this machine cannot run" {
+	plain script 'preflight check "Ran" "true"; preflight skip "Later" "Needs a Mac."'
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$(uncoloured)" == *"SKIP - Later Needs a Mac."* ]]
+	[[ "$output" == *"No checks failed"* ]]
+}
+
+@test "a script without eval exits with its run's code on its own" {
+	plain script 'preflight check "Yes" "true"; preflight skip "Later" "Needs a Mac."'
+
+	run ./script --skips-are-failures
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Skips count as failures"* ]]
+}

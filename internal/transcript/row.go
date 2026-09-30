@@ -20,3 +20,14 @@ func End(session string, code int) error {
 	_, err := run.End(session, code)
 	return err
 }
+
+func Skip(session string, row *run.Skip) error {
+	err := Begin(session, row)
+	fmt.Println(row.Detail)
+
+	if err == nil {
+		return End(session, 0)
+	} else {
+		return err
+	}
+}

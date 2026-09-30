@@ -20,8 +20,9 @@ type command struct {
 
 var commands = []command{
 	{"init", `eval "$(preflight init -- "$@")"`, initialize},
-	{"start", "preflight start", start},
+	{"start", "preflight start [--skips-are-failures]", start},
 	{"check", "preflight check NAME COMMAND", check},
+	{"skip", "preflight skip NAME REASON", skip},
 	{"begin", "preflight begin NAME [DETAIL]", begin},
 	{"watch", "... | preflight watch", watch},
 	{"end", "preflight end EXIT_CODE", end},

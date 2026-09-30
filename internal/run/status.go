@@ -6,6 +6,7 @@ package run
 type Status string
 
 const (
-	Passed Status = "PASS"
-	Failed Status = "FAIL"
+	Passed  Status = "PASS"
+	Failed  Status = "FAIL"
+	Skipped Status = "SKIP"
 )

@@ -18,4 +18,8 @@ __preflight_rethrow() {
 	fi
 }
 
+skip() {
+	preflight skip "$@"
+}
+
 trap 'preflight finish "$?"; exit "$?"' EXIT

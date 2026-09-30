@@ -14,7 +14,19 @@ func summarize(finished run.Run, rows run.Rows, code int) int {
 	if len(rows) > 0 {
 		fmt.Print(report.Summary(finished, rows, code))
 	}
-	return exit(rows, code)
+	if finished.SkipsAreFailures {
+		return strict(rows, exit(rows, code))
+	} else {
+		return exit(rows, code)
+	}
+}
+
+func strict(rows run.Rows, code int) int {
+	if code == 0 && rows.Any(run.Skipped) {
+		return 1
+	} else {
+		return code
+	}
 }
 
 func exit(rows run.Rows, code int) int {

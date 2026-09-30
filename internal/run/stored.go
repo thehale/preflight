@@ -14,8 +14,14 @@ func (c *Check) stored() stored {
 	return stored{Kind: "check", Entry: c.Entry}
 }
 
+func (s *Skip) stored() stored {
+	return stored{Kind: "skip", Entry: s.Entry}
+}
+
 func (s stored) row() (Row, error) {
 	switch s.Kind {
+	case "skip":
+		return &Skip{Entry: s.Entry}, nil
 	default:
 		return &Check{Entry: s.Entry}, nil
 	}

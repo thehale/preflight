@@ -36,6 +36,9 @@ eval "$(preflight init -- "$@")"
 
 # Write a `check` for each validation in your local CI
 check "Bash: Lint" "git ls-files '*.sh' | xargs shellcheck"
+
+# `skip` any steps that aren't applicable on this machine
+skip "Windows: Sign" "Needs the code-signing certificate."
 ```
 
 A check runs in the script's own shell, and a failure does not stop the

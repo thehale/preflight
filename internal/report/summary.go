@@ -18,7 +18,7 @@ func Summary(finished run.Run, rows run.Rows, code int) string {
 		lines = append(lines, line(row))
 	}
 	lines = append(lines, total(finished), "")
-	lines = append(lines, Verdict(rows, code)...)
+	lines = append(lines, Verdict(rows, code, finished.SkipsAreFailures)...)
 	lines = append(lines, "Each check's output is in "+finished.Dir, "")
 
 	return strings.Join(lines, "\n")
