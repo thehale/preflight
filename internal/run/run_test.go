@@ -9,6 +9,16 @@ import (
 	"github.com/thehale/preflight/internal/run"
 )
 
+func TestJoinStartsARunWhenHandedNothing(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	session := joined(t, "", run.Run{Verbose: true})
+
+	settings, err := run.Of(session)
+	if err != nil || settings.Dir != session || !settings.Verbose {
+		t.Errorf("run.Of(%q) = %+v, %v; want a verbose run rooted there", session, settings, err)
+	}
+}
+
 const token = "the group's token"
 
 func joined(t *testing.T, handed string, settings run.Run) string {

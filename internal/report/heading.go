@@ -18,3 +18,16 @@ func Heading(row run.Row) string {
 func indent(depth int) string {
 	return strings.Repeat("  ", depth)
 }
+
+func Note(depth int, text string) string {
+	return indent(depth) + grey(text)
+}
+
+func FittedNote(depth, width int, text string) string {
+	return Note(depth, truncate(text, width-len(indent(depth))-1))
+}
+
+func truncate(text string, width int) string {
+	runes := []rune(text)
+	return string(runes[:max(0, min(len(runes), width))])
+}

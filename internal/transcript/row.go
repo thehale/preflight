@@ -8,6 +8,7 @@ import (
 
 	"github.com/thehale/preflight/internal/report"
 	"github.com/thehale/preflight/internal/run"
+	"github.com/thehale/preflight/internal/terminal"
 )
 
 func Begin(session string, row run.Row) error {
@@ -17,8 +18,15 @@ func Begin(session string, row run.Row) error {
 }
 
 func End(session string, code int) error {
-	_, err := run.End(session, code)
-	return err
+	row, err := run.End(session, code)
+	check, isCheck := row.(*run.Check)
+	checkFailed := err == nil && isCheck && check.Status() == run.Failed
+
+	if checkFailed && terminal.Of(session).Live() {
+		return Show(check.Log())
+	} else {
+		return err
+	}
 }
 
 func Skip(session string, row *run.Skip) error {

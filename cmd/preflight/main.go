@@ -20,7 +20,7 @@ type command struct {
 
 var commands = []command{
 	{"init", `eval "$(preflight init [--name NAME] -- "$@")"`, initialize},
-	{"start", "preflight start [--name NAME] [--skips-are-failures]", start},
+	{"start", "preflight start [--name NAME] [--skips-are-failures] [--verbose]", start},
 	{"check", "preflight check NAME COMMAND", check},
 	{"group", "preflight group NAME COMMAND", group},
 	{"skip", "preflight skip NAME REASON", skip},
@@ -41,6 +41,7 @@ func exactly(args []string, count int) error {
 }
 
 func main() {
+	interpretEscapes()
 	code, err := dispatch(os.Args[1:])
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "preflight:", err)

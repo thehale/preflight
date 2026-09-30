@@ -15,6 +15,7 @@ type Run struct {
 	Dir              string    `json:"-"`
 	Name             string    `json:"name"`
 	SkipsAreFailures bool      `json:"skipsAreFailures"`
+	Verbose          bool      `json:"verbose"`
 	Started          time.Time `json:"started"`
 }
 

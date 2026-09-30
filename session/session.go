@@ -20,7 +20,7 @@ type Session struct {
 }
 
 func Open(env []string, options Options) (*Session, error) {
-	settings := run.Run{Name: options.Name, SkipsAreFailures: options.SkipsAreFailures}
+	settings := run.Run{Name: options.Name, SkipsAreFailures: options.SkipsAreFailures, Verbose: options.Verbose}
 	dir, err := run.Join(variable(env, "PREFLIGHT_SESSION"), variable(env, "PREFLIGHT_GROUP"), settings)
 	return &Session{dir: dir, place: here{}}, err
 }
