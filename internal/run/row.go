@@ -1,0 +1,66 @@
+// Copyright (c) 2026 Joseph Hale
+// SPDX-License-Identifier: MPL-2.0
+
+package run
+
+import (
+	"path/filepath"
+	"time"
+)
+
+type Row interface {
+	Base() *Entry
+	Heading() string
+	Status() Status
+	Ran() bool
+	stored() stored
+}
+
+type Entry struct {
+	Dir     string    `json:"-"`
+	Name    string    `json:"name"`
+	Detail  string    `json:"detail"`
+	Started time.Time `json:"started"`
+	Result  *Result   `json:"result,omitempty"`
+}
+
+type Result struct {
+	Code int           `json:"code"`
+	Took time.Duration `json:"took"`
+}
+
+func (e *Entry) Base() *Entry {
+	return e
+}
+
+func (e *Entry) Heading() string {
+	return e.Detail
+}
+
+func (e *Entry) Ran() bool {
+	return e.Result != nil
+}
+
+func (e *Entry) Log() string {
+	return filepath.Join(e.Dir, "log")
+}
+
+type Check struct {
+	Entry
+}
+
+func NewCheck(name, command string) *Check {
+	return &Check{Entry: Entry{Name: name, Detail: command}}
+}
+
+func (c *Check) Status() Status {
+	if c.broke() {
+		return Failed
+	} else {
+		return Passed
+	}
+}
+
+func (e *Entry) broke() bool {
+	return e.Result == nil || e.Result.Code != 0
+}

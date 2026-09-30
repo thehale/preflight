@@ -5,28 +5,76 @@ SPDX-License-Identifier: MPL-2.0
 
 <div align="center">
 
-# Package
+# preflight
 
-tagline...
+A cross-platform local CI runner.
 
 <!-- BADGES -->
-[![License: MPL-2.0](https://badgen.net/github/license/thehale/package)](https://github.com/thehale/package/blob/main/LICENSE)
+[![License: MPL-2.0](https://badgen.net/github/license/thehale/preflight)](https://github.com/thehale/preflight/blob/main/LICENSE)
 [![Sponsor thehale on GitHub](https://badgen.net/badge/icon/Sponsor/pink?icon=github&label)](https://github.com/sponsors/thehale)
 [![Joseph Hale's software engineering blog](https://jhale.dev/badges/website.svg)](https://jhale.dev)
 [![Follow Joseph Hale on LinkedIn](https://jhale.dev/badges/follow.svg)](https://www.linkedin.com/comm/mynetwork/discovery-see-all?usecase=PEOPLE_FOLLOWS&followMember=thehale)
 </div>
 
+## Why `preflight`?
+
+- **Powerful local CI**: Dev machines are powerful. For many projects local
+  CI is much faster than a remote CI.
+- **Robust feedback for humans and coding agents**: Local checks can improve
+  iteration speed.
+- **Plain old Bash**: Use a real scripting language instead of YAML.
+
 ## Quickstart
 
+Write the checks in a bash script.
+
 ```bash
-go install github.com/thehale/package/cmd/package@latest
+#!/usr/bin/env bash
+set -euo pipefail
+
+PREFLIGHT_SESSION="$(preflight start)"
+export PREFLIGHT_SESSION
+trap 'preflight finish "$?"; exit "$?"' EXIT
+
+# Write a `check` for each validation in your local CI
+preflight check "Bash: Lint" "git ls-files '*.sh' | xargs shellcheck"
 ```
 
-## Development
+`preflight check` runs the command in a fresh bash, and a failure does not
+stop the script. The run exits 1 when anything failed.
+
+## Installation
 
 ```bash
-bin/setup  # Install the tools
-bin/ci     # Run the checks
+mise use github:thehale/preflight
+```
+
+Or with Go:
+
+```bash
+go install github.com/thehale/preflight/cmd/preflight@latest
+```
+
+On Windows, preflight runs in Git Bash.
+
+## Configuration
+
+To run a command in the script's own shell instead:
+
+```bash
+preflight begin "Lint" "shellcheck bin/ci"
+shellcheck bin/ci 2>&1 | preflight watch
+preflight end "${PIPESTATUS[0]}"
+```
+
+`end` takes the command's exit code, which only the shell knows, and records
+it on the row `begin` opened.
+
+## Contributing
+
+```bash
+bin/setup     # Install the tools
+bin/ci        # Run the checks
 bin/ci --fix  # Fix what can be fixed automatically
 ```
 

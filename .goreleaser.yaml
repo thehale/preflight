@@ -3,12 +3,12 @@
 
 version: 2
 
-project_name: package
+project_name: preflight
 
 builds:
-  - id: package
-    main: ./cmd/package
-    binary: package
+  - id: preflight
+    main: ./cmd/preflight
+    binary: preflight
     env:
       - CGO_ENABLED=0
     goos: [linux, darwin, windows]
@@ -17,7 +17,7 @@ builds:
     ldflags: ["-s -w"]
 
 archives:
-  - ids: [package]
+  - ids: [preflight]
     formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     format_overrides:
