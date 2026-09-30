@@ -9,6 +9,7 @@ import (
 
 	"github.com/thehale/preflight/internal/process"
 	"github.com/thehale/preflight/internal/run"
+	"github.com/thehale/preflight/internal/shim"
 	"github.com/thehale/preflight/internal/transcript"
 )
 
@@ -35,7 +36,7 @@ func variable(env []string, name string) string {
 
 func Current(env []string) (*Session, error) {
 	if dir := variable(env, "PREFLIGHT_SESSION"); dir == "" {
-		return nil, errors.New("not in a preflight session, so start one with preflight start")
+		return nil, errors.New("not in a preflight session, so start one with preflight init")
 	} else {
 		return &Session{dir: dir, place: here{}}, nil
 	}
@@ -43,6 +44,10 @@ func Current(env []string) (*Session, error) {
 
 func (s *Session) Dir() string {
 	return s.dir
+}
+
+func (s *Session) Shim(args []string) string {
+	return shim.For(s.dir, args)
 }
 
 func (s *Session) Check(name, command string) error {

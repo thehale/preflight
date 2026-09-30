@@ -6,9 +6,28 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/thehale/preflight/session"
 )
+
+func initialize(args []string) (int, error) {
+	own, theirs := split(args)
+
+	if err := exactly(own, 0); err == nil {
+		return open(session.Options{}, func(s *session.Session) string { return s.Shim(theirs) })
+	} else {
+		return 2, err
+	}
+}
+
+func split(args []string) ([]string, []string) {
+	if at := slices.Index(args, "--"); at >= 0 {
+		return args[:at], args[at+1:]
+	} else {
+		return args, nil
+	}
+}
 
 func open(options session.Options, printed func(s *session.Session) string) (int, error) {
 	s, err := session.Open(os.Environ(), options)

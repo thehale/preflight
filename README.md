@@ -32,16 +32,14 @@ Write the checks in a bash script.
 #!/usr/bin/env bash
 set -euo pipefail
 
-PREFLIGHT_SESSION="$(preflight start)"
-export PREFLIGHT_SESSION
-trap 'preflight finish "$?"; exit "$?"' EXIT
+eval "$(preflight init -- "$@")"
 
 # Write a `check` for each validation in your local CI
-preflight check "Bash: Lint" "git ls-files '*.sh' | xargs shellcheck"
+check "Bash: Lint" "git ls-files '*.sh' | xargs shellcheck"
 ```
 
-`preflight check` runs the command in a fresh bash, and a failure does not
-stop the script. The run exits 1 when anything failed.
+A check runs in the script's own shell, and a failure does not stop the
+script. The run exits 1 when anything failed.
 
 ## Installation
 
@@ -58,6 +56,18 @@ go install github.com/thehale/preflight/cmd/preflight@latest
 On Windows, preflight runs in Git Bash.
 
 ## Configuration
+
+### Without `eval`
+
+```bash
+PREFLIGHT_SESSION="$(preflight start)"
+export PREFLIGHT_SESSION
+trap 'preflight finish "$?"; exit "$?"' EXIT
+
+preflight check "Bash: Lint" "git ls-files '*.sh' | xargs shellcheck"
+```
+
+`preflight check` runs the command in a fresh bash.
 
 To run a command in the script's own shell instead:
 
