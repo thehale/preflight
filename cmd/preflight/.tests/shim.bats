@@ -202,6 +202,19 @@ check "Greets" "greet"'
 	[[ "$(uncoloured)" != *"PASS 0   Grandchild"* ]]
 }
 
+@test "a script started in the background cannot take a group meant for another" {
+	write rogue 'check "Rogue" "true"'
+	printf '#!/usr/bin/env bash\nsleep 0.6\neval "$(preflight init -- "$@")"\nskip "Child" "Needs a Mac."\n' >child
+	chmod +x child
+	write script '(sleep 0.2; ./rogue >/dev/null) & group "Outer" "./child"; wait'
+
+	run ./script --skips-are-failures
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"SKIP -   Child"* ]]
+	[[ "$(uncoloured)" != *"Rogue"* ]]
+}
+
 @test "a script of another name keeps a run of its own" {
 	printf '#!/usr/bin/env bash\neval "$(preflight init --name setup -- "$@")"\ncheck "Inner" "true"\n' >inner
 	chmod +x inner
@@ -210,6 +223,51 @@ check "Greets" "greet"'
 	run ./script
 
 	[ "$(grep -c "Summary" <<<"$output")" -eq 2 ]
+}
+
+@test "hands the script the arguments preflight does not take" {
+	write script 'echo "args: $*"; check "Yes" "true"'
+
+	run ./script --fix --verbose "two words" --skips-are-failures
+
+	[[ "$output" == *"args: --fix two words"* ]]
+}
+
+@test "a skip fails a run told skips are failures" {
+	write script 'check "Ran" "true"; skip "Later" "Needs a Mac."'
+
+	run ./script --skips-are-failures
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Skips count as failures"* ]]
+}
+
+@test "a run told skips are failures still passes with nothing skipped" {
+	write script 'check "Ran" "true"'
+
+	run ./script --skips-are-failures
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"All checks passed"* ]]
+}
+
+@test "a real failure outranks a skip in a run told skips are failures" {
+	write script 'check "Broke" "false"; skip "Later" "Needs a Mac."'
+
+	run ./script --skips-are-failures
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Some checks failed"* ]]
+}
+
+@test "a nested script takes its settings from the run it joined" {
+	write inner 'skip "Inner" "Needs a Mac."'
+	write script 'group "Outer" "./inner --verbose"'
+
+	run ./script --skips-are-failures
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Skips count as failures"* ]]
 }
 
 @test "saves each check's output to a file" {
@@ -280,4 +338,16 @@ wait || true'
 
 	[ "$status" -eq 1 ]
 	[[ "$(uncoloured)" == *"PASS 0 After"* ]]
+}
+
+@test "a script without eval gets the same run from the public commands" {
+	plain plain 'preflight check "No" "false"; preflight skip "Later" "Needs a Mac."'
+	write script 'group "Outer" "./plain --verbose"'
+
+	run ./script --skips-are-failures
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"FAIL 1   No"* ]]
+	[[ "$(uncoloured)" == *"SKIP -   Later"* ]]
+	[ "$(grep -c "Summary" <<<"$output")" -eq 1 ]
 }

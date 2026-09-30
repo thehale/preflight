@@ -14,9 +14,10 @@ import (
 
 func initialize(args []string) (int, error) {
 	own, theirs := split(args)
+	options, rest := session.Settings(theirs)
 
-	if options, err := named(session.Options{}, own); err == nil {
-		return open(options, func(s *session.Session) string { return s.Shim(theirs) })
+	if options, err := named(options, own); err == nil {
+		return open(options, func(s *session.Session) string { return s.Shim(rest) })
 	} else {
 		return 2, err
 	}

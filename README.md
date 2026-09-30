@@ -26,7 +26,8 @@ A cross-platform local CI runner.
 
 ## Quickstart
 
-Write the checks in a bash script.
+Write the checks in a bash script. `init` takes preflight's own flags out of
+the arguments and hands the script the rest.
 
 ```bash
 #!/usr/bin/env bash
@@ -47,6 +48,11 @@ group "Android" "bin/android/ci"
 A check runs in the script's own shell, and a failure does not stop the
 script. A group runs another script and nests its rows. The run exits 1 when
 anything failed.
+
+```bash
+bin/ci --skips-are-failures  # a skip fails the run
+bin/ci --verbose             # full output instead of a spinner
+```
 
 ## Installation
 
@@ -75,6 +81,7 @@ preflight check "Bash: Lint" "git ls-files '*.sh' | xargs shellcheck"
 ```
 
 `preflight check` and `preflight group` run the command in a fresh bash.
+`start` takes `--name`, `--skips-are-failures` and `--verbose` itself.
 
 To run a command in the script's own shell instead:
 
