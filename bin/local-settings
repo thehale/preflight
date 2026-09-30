@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Joseph Hale
+# SPDX-License-Identifier: MPL-2.0
+
+# Usage: bin/local-settings
+
+set -euo pipefail
+
+SETTINGS="mise.local.toml"
+
+main() {
+	if [[ -e "$SETTINGS" ]]; then
+		echo "Leaving $SETTINGS alone."
+	else
+		cp "$SETTINGS.dist" "$SETTINGS"
+		echo "Wrote $SETTINGS. It says which machines run the platform checks."
+	fi
+}
+
+main "$@"

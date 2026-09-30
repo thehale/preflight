@@ -54,4 +54,16 @@ else
 	else
 		skip "Remote: Localhost" "Needs sshd, which stands in for a second machine."
 	fi
+
+	if [[ -n "${PREFLIGHT_REMOTE_MACOS:-}" ]]; then
+		group "macOS" "bin/test" --remote macos --remote-setup "bin/setup"
+	else
+		skip "macOS" "Set PREFLIGHT_REMOTE_MACOS in mise.local.toml to a Mac's user@host:checkout."
+	fi
+
+	if [[ -n "${PREFLIGHT_REMOTE_WINDOWS:-}" ]]; then
+		group "Windows" "bin/test" --remote windows --remote-setup "bin/setup"
+	else
+		skip "Windows" "Set PREFLIGHT_REMOTE_WINDOWS in mise.local.toml to a Windows machine's user@host:checkout."
+	fi
 fi

@@ -12,5 +12,6 @@ fi
 mise trust
 mise install
 
+bin/local-settings
 bin/add-git-hooks
 bin/link-agent-config

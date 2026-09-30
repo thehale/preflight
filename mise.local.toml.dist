@@ -1,0 +1,3 @@
+[env]
+# PREFLIGHT_REMOTE_MACOS = "you@your-mac:Work/<username>/preflight"
+# PREFLIGHT_REMOTE_WINDOWS = "you@your-pc:Work/<username>/preflight"

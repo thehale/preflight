@@ -154,6 +154,9 @@ bin/ci        # Run the checks
 bin/ci --fix  # Fix what can be fixed automatically
 ```
 
+Name a Mac and a Windows machine in `mise.local.toml`, which `bin/setup`
+writes from `mise.local.toml.dist`, and `bin/ci` runs the tests there too.
+
 ## License
 
 Copyright (c) 2026 Joseph Hale, All Rights Reserved
