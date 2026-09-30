@@ -16,3 +16,7 @@ func run(args []string, runs func(s *session.Session, name, command string) erro
 		return 2, err
 	}
 }
+
+func group(args []string) (int, error) {
+	return run(args, (*session.Session).Group)
+}

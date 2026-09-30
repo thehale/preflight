@@ -18,6 +18,15 @@ __preflight_rethrow() {
 	fi
 }
 
+group() {
+	__preflight_group="$RANDOM$RANDOM$RANDOM$RANDOM"
+	PREFLIGHT_GROUP="$__preflight_group" preflight begin --group "$1" "$2" || return
+	! (export PREFLIGHT_GROUP="$__preflight_group" && eval "$2")
+	set -- "${PIPESTATUS[0]}"
+	preflight end "$1"
+	__preflight_rethrow "$1"
+}
+
 skip() {
 	preflight skip "$@"
 }

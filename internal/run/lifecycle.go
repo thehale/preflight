@@ -15,9 +15,12 @@ import (
 )
 
 func Begin(session string, row Row) error {
-	err := hold(session)
+	depth, err := depthOf(session)
 	if err == nil {
-		place(session, row.Base())
+		err = hold(session)
+	}
+	if err == nil {
+		place(session, row.Base(), depth)
 		return create(row)
 	} else {
 		return err
@@ -35,9 +38,9 @@ func hold(session string) error {
 
 const running = "running"
 
-func place(session string, row *Entry) {
+func place(session string, row *Entry, depth int) {
 	dirname := fmt.Sprintf("%03d-%s", len(rowDirs(session))+1, slug(row.Name))
-	row.Dir, row.Started = filepath.Join(session, dirname), time.Now()
+	row.Dir, row.Depth, row.Started = filepath.Join(session, dirname), depth, time.Now()
 }
 
 var unsafe = regexp.MustCompile(`[^a-z0-9]+`)

@@ -13,14 +13,31 @@ import (
 )
 
 func Read(session string) (Rows, error) {
+	depth, err := depthOf(session)
 	rows := Rows{}
-	var err error
 
 	for _, dir := range rowDirs(session) {
-		row, loadErr := loadRow(dir)
+		row, loadErr := loadRow(dir, depth)
 		rows, err = append(rows, row), errors.Join(err, loadErr)
 	}
 	return rows, err
+}
+
+func depthOf(session string) (int, error) {
+	joined, err := Of(session)
+	if err == nil {
+		return levels(joined.Dir, session), nil
+	} else {
+		return 0, err
+	}
+}
+
+func levels(top, dir string) int {
+	if dir == top {
+		return 0
+	} else {
+		return 1 + levels(top, filepath.Dir(dir))
+	}
 }
 
 func rowDirs(session string) []string {
@@ -45,8 +62,8 @@ func numerically(a, b string) int {
 	return number(filepath.Base(a)) - number(filepath.Base(b))
 }
 
-func loadRow(dir string) (Row, error) {
-	stored := stored{Entry: Entry{Dir: dir}}
+func loadRow(dir string, depth int) (Row, error) {
+	stored := stored{Entry: Entry{Dir: dir, Depth: depth}}
 	if err := load(filepath.Join(dir, record), &stored); err == nil {
 		return stored.row()
 	} else {

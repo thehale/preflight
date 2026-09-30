@@ -14,7 +14,7 @@ import (
 
 func Summary(finished run.Run, rows run.Rows, code int) string {
 	lines := []string{"", yellow("==> Summary <=="), ""}
-	for _, row := range rows {
+	for _, row := range rows.Flat() {
 		lines = append(lines, line(row))
 	}
 	lines = append(lines, total(finished), "")
@@ -31,7 +31,7 @@ func line(row run.Row) string {
 		code, took = strconv.Itoa(base.Result.Code), seconds(base.Result.Took)
 	}
 	detail := strings.ReplaceAll(base.Detail, "\n", " ")
-	return fmt.Sprintf("%s %s %s %s (%s)", outcome(row.Status()), code, blue(base.Name), grey(detail), took)
+	return fmt.Sprintf("%s %s %s%s %s (%s)", outcome(row.Status()), code, indent(base.Depth), blue(base.Name), grey(detail), took)
 }
 
 func seconds(took time.Duration) string {

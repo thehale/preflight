@@ -116,6 +116,102 @@ check "Greets" "greet"'
 	[[ "$output" != *"Summary"* ]]
 }
 
+@test "a group summarizes the script it ran" {
+	write inner 'check "Inner" "true"'
+	write script 'group "Outer" "./inner"'
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Outer"* ]]
+	[[ "$output" == *"Inner"* ]]
+	[ "$(grep -c "Summary" <<<"$output")" -eq 1 ]
+}
+
+@test "indents a group's checks under it" {
+	write inner 'check "Inner" "true"'
+	write script 'group "Outer" "./inner"'
+
+	run ./script
+
+	[[ "$(uncoloured)" == *"PASS 0 Outer"* ]]
+	[[ "$(uncoloured)" == *"PASS 0   Inner"* ]]
+}
+
+@test "nests groups at their depth" {
+	write innermost 'check "Innermost" "true"'
+	write inner 'group "Inner" "./innermost"'
+	write script 'group "Outer" "./inner"'
+
+	run ./script
+
+	[[ "$(uncoloured)" == *"PASS 0     Innermost"* ]]
+	[ "$(grep -c "Summary" <<<"$output")" -eq 1 ]
+}
+
+@test "a failing check fails the group above it" {
+	write inner 'check "Inner" "false"'
+	write script 'group "Outer" "./inner"'
+
+	run ./script
+
+	[ "$status" -eq 1 ]
+	[ "$(uncoloured | grep -c "^FAIL")" -eq 2 ]
+}
+
+@test "a group that dies without checks still fails" {
+	printf '#!/usr/bin/env bash\nexit 9\n' >inner
+	chmod +x inner
+	write script 'group "Outer" "./inner"'
+
+	run ./script
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"FAIL 9 Outer"* ]]
+}
+
+@test "a group whose checks all skipped reports SKIP" {
+	write inner 'skip "Inner" "Needs a Mac."'
+	write script 'group "Outer" "./inner"'
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$(uncoloured)" == *"SKIP 0 Outer"* ]]
+}
+
+@test "a script run by a check keeps a summary of its own" {
+	write inner 'check "Inner" "true"'
+	write script 'check "Outer" "./inner"'
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[ "$(grep -c "Summary" <<<"$output")" -eq 2 ]
+}
+
+@test "a script a group's script runs outside a check keeps a summary of its own" {
+	write grandchild 'check "Grandchild" "true"'
+	write child './grandchild; check "Child" "true"'
+	write script 'group "Outer" "./child"'
+
+	run ./script
+
+	[ "$(grep -c "Summary" <<<"$output")" -eq 2 ]
+	[[ "$(uncoloured)" == *"PASS 0   Child"* ]]
+	[[ "$(uncoloured)" != *"PASS 0   Grandchild"* ]]
+}
+
+@test "a script of another name keeps a run of its own" {
+	printf '#!/usr/bin/env bash\neval "$(preflight init --name setup -- "$@")"\ncheck "Inner" "true"\n' >inner
+	chmod +x inner
+	write script 'group "Outer" "./inner"'
+
+	run ./script
+
+	[ "$(grep -c "Summary" <<<"$output")" -eq 2 ]
+}
+
 @test "saves each check's output to a file" {
 	write script 'check "Talks" "echo out; echo err >&2"'
 
@@ -174,4 +270,14 @@ wait || true'
 	[ "$status" -eq 1 ]
 	[ ! -e refused-ran ]
 	[[ "$(uncoloured)" == *"FAIL 1 Slow"* ]]
+}
+
+@test "a failing group does not stop the script" {
+	write inner 'check "Inner" "false"'
+	write script 'group "Outer" "./inner"; check "After" "true"'
+
+	run ./script
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"PASS 0 After"* ]]
 }

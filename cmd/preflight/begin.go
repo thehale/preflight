@@ -4,16 +4,19 @@
 package main
 
 import (
+	"os"
 	"strconv"
 
+	"github.com/thehale/preflight/internal/flags"
 	"github.com/thehale/preflight/session"
 )
 
 func begin(args []string) (int, error) {
-	name, detail := append(args, "")[0], append(args, "", "")[1]
+	isGroup, rest := flags.Toggle(args, "--group")
+	name, detail := append(rest, "")[0], append(rest, "", "")[1]
 
-	if len(args) == 1 || len(args) == 2 {
-		return current(func(s *session.Session) (int, error) { return status(s.NewCheck(name, detail).Begin()) })
+	if len(rest) == 1 || len(rest) == 2 {
+		return current(func(s *session.Session) (int, error) { return status(row(s, isGroup, name, detail).Begin()) })
 	} else {
 		return 2, errUsage
 	}
@@ -24,6 +27,14 @@ func status(err error) (int, error) {
 		return 0, nil
 	} else {
 		return 2, err
+	}
+}
+
+func row(s *session.Session, isGroup bool, name, detail string) *session.Row {
+	if isGroup {
+		return s.NewGroup(name, detail, os.Getenv("PREFLIGHT_GROUP"))
+	} else {
+		return s.NewCheck(name, detail)
 	}
 }
 

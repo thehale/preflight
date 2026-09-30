@@ -6,6 +6,7 @@ package session
 import "github.com/thehale/preflight/internal/flags"
 
 type Options struct {
+	Name             string
 	SkipsAreFailures bool
 }
 

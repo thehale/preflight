@@ -4,6 +4,7 @@
 package session
 
 import (
+	"crypto/rand"
 	"errors"
 	"strings"
 
@@ -19,8 +20,8 @@ type Session struct {
 }
 
 func Open(env []string, options Options) (*Session, error) {
-	settings := run.Run{SkipsAreFailures: options.SkipsAreFailures}
-	dir, err := run.Create(settings)
+	settings := run.Run{Name: options.Name, SkipsAreFailures: options.SkipsAreFailures}
+	dir, err := run.Join(variable(env, "PREFLIGHT_SESSION"), variable(env, "PREFLIGHT_GROUP"), settings)
 	return &Session{dir: dir, place: here{}}, err
 }
 
@@ -69,6 +70,15 @@ func (s *Session) NewCheck(name, command string) *Row {
 	return &Row{session: s, row: run.NewCheck(name, command)}
 }
 
+func (s *Session) Group(name, command string) error {
+	group := run.NewGroup(name, command, rand.Text())
+	return s.run(group, func(stop *process.Stop) int { return s.place.group(s, group, stop) })
+}
+
+func (s *Session) NewGroup(name, command, token string) *Row {
+	return &Row{session: s, row: run.NewGroup(name, command, token)}
+}
+
 func (s *Session) Begin(row *Row) error {
 	if row.row == nil || row.row.Base().Dir != "" {
 		return errors.New("this row has already begun")
@@ -92,7 +102,9 @@ func (s *Session) Finish(code int) int {
 	if err := errors.Join(err, readErr); err != nil {
 		process.Complain(err)
 		return 2
-	} else {
+	} else if finished.Dir == s.dir {
 		return summarize(finished, rows, code)
+	} else {
+		return exit(rows, code)
 	}
 }

@@ -13,6 +13,7 @@ import (
 
 type Run struct {
 	Dir              string    `json:"-"`
+	Name             string    `json:"name"`
 	SkipsAreFailures bool      `json:"skipsAreFailures"`
 	Started          time.Time `json:"started"`
 }

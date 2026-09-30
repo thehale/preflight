@@ -13,11 +13,13 @@ type Row interface {
 	Heading() string
 	Status() Status
 	Ran() bool
+	Children() Rows
 	stored() stored
 }
 
 type Entry struct {
 	Dir     string    `json:"-"`
+	Depth   int       `json:"-"`
 	Name    string    `json:"name"`
 	Detail  string    `json:"detail"`
 	Started time.Time `json:"started"`
@@ -39,6 +41,10 @@ func (e *Entry) Heading() string {
 
 func (e *Entry) Ran() bool {
 	return e.Result != nil
+}
+
+func (e *Entry) Children() Rows {
+	return nil
 }
 
 func (e *Entry) Log() string {
@@ -63,6 +69,31 @@ func (c *Check) Status() Status {
 
 func (e *Entry) broke() bool {
 	return e.Result == nil || e.Result.Code != 0
+}
+
+type Group struct {
+	Entry
+	Token string
+	Rows  Rows
+}
+
+func NewGroup(name, command, token string) *Group {
+	return &Group{Entry: Entry{Name: name, Detail: command}, Token: token}
+}
+
+func (g *Group) Status() Status {
+	switch {
+	case g.broke() || g.Rows.Any(Failed):
+		return Failed
+	case len(g.Rows) > 0 && g.Rows.All(Skipped):
+		return Skipped
+	default:
+		return Passed
+	}
+}
+
+func (g *Group) Children() Rows {
+	return g.Rows
 }
 
 type Skip struct {

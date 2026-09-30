@@ -13,5 +13,5 @@ import (
 var functions string
 
 func For(session string, args []string) string {
-	return "export PREFLIGHT_SESSION=" + process.Quote(session) + "\nset -- " + process.Quote(args...) + "\n" + functions
+	return "export PREFLIGHT_SESSION=" + process.Quote(session) + "\nunset PREFLIGHT_GROUP\nset -- " + process.Quote(args...) + "\n" + functions
 }

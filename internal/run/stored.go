@@ -8,10 +8,15 @@ const record = "row.json"
 type stored struct {
 	Kind string `json:"kind"`
 	Entry
+	Token string `json:"token,omitempty"`
 }
 
 func (c *Check) stored() stored {
 	return stored{Kind: "check", Entry: c.Entry}
+}
+
+func (g *Group) stored() stored {
+	return stored{Kind: "group", Entry: g.Entry, Token: g.Token}
 }
 
 func (s *Skip) stored() stored {
@@ -20,6 +25,9 @@ func (s *Skip) stored() stored {
 
 func (s stored) row() (Row, error) {
 	switch s.Kind {
+	case "group":
+		rows, err := Read(s.Dir)
+		return &Group{Entry: s.Entry, Token: s.Token, Rows: rows}, err
 	case "skip":
 		return &Skip{Entry: s.Entry}, nil
 	default:

@@ -8,14 +8,15 @@ import (
 	"os"
 	"slices"
 
+	"github.com/thehale/preflight/internal/flags"
 	"github.com/thehale/preflight/session"
 )
 
 func initialize(args []string) (int, error) {
 	own, theirs := split(args)
 
-	if err := exactly(own, 0); err == nil {
-		return open(session.Options{}, func(s *session.Session) string { return s.Shim(theirs) })
+	if options, err := named(session.Options{}, own); err == nil {
+		return open(options, func(s *session.Session) string { return s.Shim(theirs) })
 	} else {
 		return 2, err
 	}
@@ -26,6 +27,17 @@ func split(args []string) ([]string, []string) {
 		return args[:at], args[at+1:]
 	} else {
 		return args, nil
+	}
+}
+
+func named(options session.Options, args []string) (session.Options, error) {
+	name, extra, err := flags.Option(args, "--name")
+	options.Name = name
+
+	if err == nil {
+		return options, exactly(extra, 0)
+	} else {
+		return options, err
 	}
 }
 
@@ -42,7 +54,7 @@ func open(options session.Options, printed func(s *session.Session) string) (int
 func start(args []string) (int, error) {
 	options, rest := session.Settings(args)
 
-	if err := exactly(rest, 0); err == nil {
+	if options, err := named(options, rest); err == nil {
 		return open(options, func(s *session.Session) string { return s.Dir() + "\n" })
 	} else {
 		return 2, err

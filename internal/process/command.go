@@ -16,6 +16,11 @@ func Bash(command string) *exec.Cmd {
 	return shell
 }
 
+func Run(shell *exec.Cmd, stop *Stop) int {
+	shell.Stdout, shell.Stderr = os.Stdout, os.Stderr
+	return Wait(shell, stop.Start(shell))
+}
+
 func Wait(shell *exec.Cmd, startErr error) int {
 	var exit *exec.ExitError
 

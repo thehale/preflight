@@ -39,10 +39,14 @@ check "Bash: Lint" "git ls-files '*.sh' | xargs shellcheck"
 
 # `skip` any steps that aren't applicable on this machine
 skip "Windows: Sign" "Needs the code-signing certificate."
+
+# Call out to another `preflight` script as a nested set of checks
+group "Android" "bin/android/ci"
 ```
 
 A check runs in the script's own shell, and a failure does not stop the
-script. The run exits 1 when anything failed.
+script. A group runs another script and nests its rows. The run exits 1 when
+anything failed.
 
 ## Installation
 
@@ -70,7 +74,7 @@ trap 'preflight finish "$?"; exit "$?"' EXIT
 preflight check "Bash: Lint" "git ls-files '*.sh' | xargs shellcheck"
 ```
 
-`preflight check` runs the command in a fresh bash.
+`preflight check` and `preflight group` run the command in a fresh bash.
 
 To run a command in the script's own shell instead:
 

@@ -61,6 +61,18 @@ preflight end "${PIPESTATUS[0]}"'
 	[[ "$output" == *"No checks failed"* ]]
 }
 
+@test "preflight group nests the rows of the script it runs" {
+	plain inner 'preflight check "Inner" "false"'
+	plain script 'preflight group "Outer" "./inner"'
+
+	run ./script
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"FAIL 1 Outer"* ]]
+	[[ "$(uncoloured)" == *"FAIL 1   Inner"* ]]
+	[ "$(grep -c "Summary" <<<"$output")" -eq 1 ]
+}
+
 @test "a script without eval exits with its run's code on its own" {
 	plain script 'preflight check "Yes" "true"; preflight skip "Later" "Needs a Mac."'
 
