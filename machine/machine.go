@@ -13,10 +13,15 @@ import (
 	"github.com/thehale/preflight/internal/terminal"
 )
 
+// A Machine is where a session's checks run: this machine, or a far one
+// reached over ssh with the command that sets it up.
 type Machine struct {
 	destination, setup string
 }
 
+// Named is the machine whose destination PREFLIGHT_REMOTE_NAME holds, or name
+// itself when it is a destination such as host:path, set up by setup. It is
+// this machine when nothing names it, or when PREFLIGHT_REMOTE is 0.
 func Named(name, setup string) Machine {
 	if os.Getenv("PREFLIGHT_REMOTE") == "0" {
 		return Local()
@@ -27,6 +32,7 @@ func Named(name, setup string) Machine {
 	}
 }
 
+// Local is this machine.
 func Local() Machine {
 	return Machine{}
 }
@@ -37,18 +43,26 @@ func isAddress(name string) bool {
 
 var unsafe = regexp.MustCompile(`[^A-Z0-9]+`)
 
+// Variable is the environment variable that names the machine called name.
 func Variable(name string) string {
 	return "PREFLIGHT_REMOTE_" + unsafe.ReplaceAllString(strings.ToUpper(name), "_")
 }
 
+// Destination is the far machine's host:path or ssh:// URL, or "" for this
+// machine.
 func (m Machine) Destination() string {
 	return m.destination
 }
 
+// Setup is the command that prepares the far machine.
 func (m Machine) Setup() string {
 	return m.setup
 }
 
+// Exec runs words as one command on the machine, with its input, output and
+// exit code passed straight through. It returns 125 when the command never
+// ran, because the machine's address is malformed, or the machine could not be
+// reached, delivered to or set up.
 func (m Machine) Exec(words ...string) int {
 	stop := process.Listen()
 	defer stop.Rethrow()
