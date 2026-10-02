@@ -118,6 +118,7 @@ the setup can install. On Windows, its ssh server's default shell must be Git
 Bash.
 
 ```bash
+preflight remote macos -- bin/macos/dev  # outside a script too
 PREFLIGHT_REMOTE=0 bin/ci               # keep every --remote here
 ```
 

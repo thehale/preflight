@@ -233,6 +233,49 @@ commit() {
 	[[ "$output" == *"two"* ]]
 }
 
+@test "preflight remote relays output and exit code outside a run" {
+	git commit --quiet --allow-empty -m "Empty"
+
+	run preflight remote "localhost:$FAR" -- bash -c 'echo "from $PWD"; exit 4'
+
+	[ "$status" -eq 4 ]
+	[[ "$output" == *"from $FAR"* ]]
+}
+
+@test "preflight remote runs here when its destination is unset" {
+	run preflight remote nowhere -- echo here
+
+	[ "$status" -eq 0 ]
+	[ "$output" == "here" ]
+}
+
+@test "an interrupt stops the script during preflight remote" {
+	printf '#!/usr/bin/env bash\nPATH=%q:"$PATH"\npreflight remote nowhere -- sleep 5; echo AFTER\n' \
+		"$BATS_FILE_TMPDIR/bin" >script
+	chmod +x script
+
+	set -m
+	./script >out 2>&1 &
+	local running=$!
+	sleep 1
+	kill -INT -- "-$running"
+	local code=0
+	wait "$running" || code=$?
+
+	[ "$code" -eq 130 ]
+	[[ "$(cat out)" != *"AFTER"* ]]
+}
+
+@test "preflight remote hands every word after -- to the command" {
+	git commit --quiet --allow-empty -m "Empty"
+
+	run preflight remote "localhost:$FAR" -- printf '%s\n' --setup 'touch injected' </dev/null
+
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" == "--setup" ]
+	[ ! -e "$FAR/injected" ]
+}
+
 @test "a far checkout with unstaged changes to a tracked file is refused" {
 	write script "check \"Far\" \"true\" --remote localhost:$FAR"
 	echo one >tracked
@@ -322,6 +365,45 @@ commit() {
 
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"$FAR"* ]]
+}
+
+@test "stopping preflight during setup runs no command after it" {
+	git commit --quiet --allow-empty -m "Empty"
+	preflight remote --setup "sleep 2" "localhost:$FAR" -- touch ran >/dev/null 2>&1 &
+	local relay=$!
+	sleep 1
+
+	kill -TERM "$relay"
+	wait "$relay" || true
+	sleep 2
+
+	[ ! -e "$FAR/ran" ]
+}
+
+@test "stopping preflight while it waits its turn runs nothing" {
+	git commit --quiet --allow-empty -m "Empty"
+	preflight remote --setup "sleep 2" "localhost:$FAR" -- true >/dev/null 2>&1 &
+	local first=$!
+	sleep 1
+	preflight remote "localhost:$FAR" -- touch ran >waiting 2>&1 &
+	local second=$!
+	sleep 0.5
+
+	kill -INT "$second"
+	wait "$second" || true
+	wait "$first"
+
+	[[ "$(cat waiting)" == *"Waiting for another run"* ]]
+	[ ! -e "$FAR/ran" ]
+}
+
+@test "preflight remote hands the command its input" {
+	git commit --quiet --allow-empty -m "Empty"
+
+	run bash -c "printf hello | preflight remote localhost:$FAR -- cat"
+
+	[ "$status" -eq 0 ]
+	[ "$output" == "hello" ]
 }
 
 @test "Ctrl-C during a remote group stops the script here" {

@@ -18,3 +18,7 @@ func (c Checkout) runScript(command string) string {
 func (c Checkout) Check(command string) *exec.Cmd {
 	return c.ssh(c.runScript(command), piped)
 }
+
+func (c Checkout) Relay(command string) *exec.Cmd {
+	return c.ssh(c.runScript(command), relayed)
+}

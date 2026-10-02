@@ -20,6 +20,7 @@ type mode struct {
 var (
 	detached = mode{options: []string{"-n"}}
 	piped    = mode{input: true}
+	relayed  = mode{options: []string{"-t", "-o", "LogLevel=ERROR"}, input: true}
 )
 
 func (c Checkout) ssh(script string, how mode) *exec.Cmd {

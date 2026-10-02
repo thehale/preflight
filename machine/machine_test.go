@@ -44,3 +44,9 @@ func TestNamedIsLocalWhenToldToStayLocal(t *testing.T) {
 		t.Errorf("Destination = %q on the far side, want here", got)
 	}
 }
+
+func TestExecOnTheLocalMachineHandsBackTheExitCode(t *testing.T) {
+	if code := machine.Local().Exec("bash", "-c", "exit 3"); code != 3 {
+		t.Errorf("Exec = %d, want 3", code)
+	}
+}
