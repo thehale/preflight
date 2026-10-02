@@ -4,6 +4,7 @@
 package session_test
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"regexp"
@@ -13,6 +14,25 @@ import (
 	"github.com/thehale/preflight/machine"
 	"github.com/thehale/preflight/session"
 )
+
+func TestGoChecksNestUnderAGoGroup(t *testing.T) {
+	s := opened(t)
+	code := 0
+
+	summary := printed(func() {
+		_ = s.GroupFunc("Go", func(group *session.Session) {
+			_ = group.CheckFunc("Vet", func(out io.Writer) int { _, _ = fmt.Fprintln(out, "vetted"); return 0 })
+			_ = group.Skip("Race", "Needs cgo.")
+		})
+		_ = s.CheckFunc("Fails", func(io.Writer) int { return 3 })
+		code = s.Finish(0)
+	})
+
+	expect(t, summary, "PASS 0 Go ", "PASS 0   Vet ", "SKIP -   Race Needs cgo. (-)", "FAIL 3 Fails ")
+	if code != 1 {
+		t.Errorf("Finish = %d, want 1", code)
+	}
+}
 
 func opened(t *testing.T) *session.Session {
 	t.Setenv("TMPDIR", t.TempDir())

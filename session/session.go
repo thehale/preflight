@@ -6,6 +6,7 @@ package session
 import (
 	"crypto/rand"
 	"errors"
+	"io"
 	"strings"
 
 	"github.com/thehale/preflight/internal/process"
@@ -75,6 +76,12 @@ func (s *Session) run(row run.Row, runs func(stop *process.Stop) int) error {
 	}
 }
 
+func (s *Session) CheckFunc(name string, body func(out io.Writer) int) error {
+	return s.run(run.NewCheck(name, ""), func(*process.Stop) int {
+		return transcript.RunFunc(s.dir, body)
+	})
+}
+
 func (s *Session) NewCheck(name, command string) *Row {
 	return &Row{session: s, row: run.NewCheck(name, command)}
 }
@@ -82,6 +89,14 @@ func (s *Session) NewCheck(name, command string) *Row {
 func (s *Session) Group(name, command string) error {
 	group := run.NewGroup(name, command, rand.Text())
 	return s.run(group, func(stop *process.Stop) int { return s.place.group(s, group, stop) })
+}
+
+func (s *Session) GroupFunc(name string, body func(group *Session)) error {
+	group := run.NewGroup(name, "", "")
+	return s.run(group, func(*process.Stop) int {
+		body(&Session{dir: group.Dir, place: s.place})
+		return 0
+	})
 }
 
 func (s *Session) NewGroup(name, command, token string) *Row {
