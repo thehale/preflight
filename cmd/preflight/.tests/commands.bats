@@ -73,6 +73,13 @@ preflight end "${PIPESTATUS[0]}"'
 	[ "$(grep -c "Summary" <<<"$output")" -eq 1 ]
 }
 
+@test "preflight --version prints the version a plain build carries" {
+	run preflight --version
+
+	[ "$status" -eq 0 ]
+	[ "$output" == "dev" ]
+}
+
 @test "a script without eval exits with its run's code on its own" {
 	plain script 'preflight check "Yes" "true"; preflight skip "Later" "Needs a Mac."'
 

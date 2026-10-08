@@ -29,6 +29,7 @@ var commands = []command{
 	{"end", "preflight end EXIT_CODE", end},
 	{"finish", "preflight finish [CODE]", finish},
 	{"remote", "preflight remote [--setup COMMAND] DESTINATION -- COMMAND [ARGS]", relay},
+	{"--version", "preflight --version", printVersion},
 }
 
 var errUsage = errors.New("usage")
