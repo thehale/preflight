@@ -104,8 +104,10 @@ On Windows, preflight runs in Git Bash.
 PREFLIGHT_REMOTE_MACOS = "you@your-mac:Work/you/preflight"
 ```
 
-preflight pushes the current commit to a checkout it owns there, runs the
-setup, then runs the command. Unset, the command runs here instead. If the
+preflight pushes the current branch to the branch of that name in the
+checkout there, checks it out, runs the setup, then runs the command. It leaves
+alone a checkout with uncommitted changes, and a branch that someone moved there
+since preflight last pushed it. Unset, the command runs here instead. If the
 address is malformed, or the machine cannot be reached, delivered to or set
 up, the command never runs and its row fails with 125, the code `env` and
 `timeout` use when they fail before running a command. Give each machine a

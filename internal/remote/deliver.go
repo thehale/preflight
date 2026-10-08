@@ -12,23 +12,18 @@ import (
 	"github.com/thehale/preflight/internal/process"
 )
 
-const (
-	marker = ".git/preflight"
-	runs   = marker + "/runs"
-)
-
 func (c Checkout) deliver(notes io.Writer, stop *process.Stop) error {
 	if hasUncommitted() {
 		_, _ = fmt.Fprintf(notes, "Sending the current commit to %s. Anything not committed stays here.\n", c.URL())
 	}
-	ssh := c.ssh(c.prepareScript(), detached)
-	ssh.Stdout, ssh.Stderr = notes, notes
+	prepare := c.ssh(c.prepareScript(), detached)
+	prepare.Stdout, prepare.Stderr = notes, notes
+	branch := currentBranch()
 
-	if err := explain(execute(ssh, stop), "could not open a checkout at "+c.URL()); err == nil {
-		return c.push(notes, stop)
-	} else {
-		return err
-	}
+	return steps(explain(execute(prepare, stop), "could not open a checkout at "+c.URL()),
+		func() error { return c.push(branch, notes, stop) },
+		func() error { return c.checkOut(branch, notes, stop) },
+	)
 }
 
 func hasUncommitted() bool {
@@ -38,22 +33,12 @@ func hasUncommitted() bool {
 
 func (c Checkout) prepareScript() string {
 	git := "git -C " + c.quoted()
-	return strings.Join([]string{
+	dirty := git + ` rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -n "$(` + git + ` status --porcelain --untracked-files=no)" ]`
+	refuse := "echo " + process.Quote(c.path()+" has uncommitted changes, so preflight leaves it alone") + " >&2 && exit 1"
+	prepare := strings.Join([]string{
 		"git init --quiet " + c.quoted(),
 		"rm -rf " + c.quoted() + "/" + runs,
-		git + " symbolic-ref HEAD refs/heads/preflight",
 		git + " config receive.denyCurrentBranch updateInstead",
-		"{ ! " + git + " rev-parse --quiet --verify HEAD >/dev/null || " + git + " reset --quiet --hard; }",
 	}, " && ")
-}
-
-func (c Checkout) push(notes io.Writer, stop *process.Stop) error {
-	git := exec.Command("git", "push", "--quiet", "--force", c.URL(), "HEAD:refs/heads/preflight")
-	git.Stdout, git.Stderr = notes, notes
-
-	if err := stop.Err(); err == nil {
-		return explain(execute(git, stop), "could not push to "+c.URL())
-	} else {
-		return err
-	}
+	return "if " + dirty + "; then " + refuse + "; else " + prepare + "; fi"
 }

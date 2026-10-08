@@ -30,16 +30,20 @@ func (c Checkout) waiting() {
 func lockFile(key string) (*os.File, error) {
 	cache, err := os.UserCacheDir()
 	dir := filepath.Join(cache, "preflight")
-	digest := sha256.Sum256([]byte(key))
 
 	if err == nil {
 		err = os.MkdirAll(dir, 0o700)
 	}
 	if err == nil {
-		return os.OpenFile(filepath.Join(dir, "remote-"+hex.EncodeToString(digest[:8])+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
+		return os.OpenFile(filepath.Join(dir, "remote-"+id(key)+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	} else {
 		return nil, err
 	}
+}
+
+func id(key string) string {
+	digest := sha256.Sum256([]byte(key))
+	return hex.EncodeToString(digest[:8])
 }
 
 func lock(file *os.File, waiting func(), stop *process.Stop) error {

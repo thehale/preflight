@@ -16,6 +16,8 @@ import (
 	"github.com/thehale/preflight/internal/run"
 )
 
+const runs = ".git/preflight/runs"
+
 func (c Checkout) Join(stub run.Stub) *exec.Cmd {
 	return c.ssh(c.joinScript(stub), piped)
 }

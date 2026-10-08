@@ -233,6 +233,97 @@ commit() {
 	[[ "$output" == *"two"* ]]
 }
 
+@test "a far checkout with unstaged changes to a tracked file is refused" {
+	write script "check \"Far\" \"true\" --remote localhost:$FAR"
+	echo one >tracked
+	git add tracked
+	commit
+	./script >/dev/null
+	echo changed >"$FAR/tracked"
+
+	run ./script
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"FAIL 125 Far"* ]]
+	[[ "$output" == *"$FAR has uncommitted changes, so preflight leaves it alone"* ]]
+	[ "$(cat "$FAR/tracked")" == "changed" ]
+}
+
+@test "a far checkout with staged changes to a tracked file is refused" {
+	write script "check \"Far\" \"true\" --remote localhost:$FAR"
+	echo one >tracked
+	git add tracked
+	commit
+	./script >/dev/null
+	echo changed >"$FAR/tracked"
+	git -C "$FAR" add tracked
+
+	run ./script
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"FAIL 125 Far"* ]]
+	[[ "$output" == *"$FAR has uncommitted changes, so preflight leaves it alone"* ]]
+	[ "$(cat "$FAR/tracked")" == "changed" ]
+}
+
+@test "a non-empty clean checkout preflight did not make is used" {
+	write script "check \"Far\" \"cat version\" --remote localhost:$FAR"
+	echo one >version
+	commit
+	git clone --quiet "$BATS_TEST_TMPDIR/repo" "$FAR"
+	echo two >version
+	commit
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"two"* ]]
+}
+
+@test "a far branch that moved since preflight pushed it is refused" {
+	write script "check \"Far\" \"true\" --remote localhost:$FAR"
+	echo one >version
+	commit
+	./script >/dev/null
+	(cd "$FAR" && echo mine >version && git add version && git commit --quiet -m "Far change")
+	local moved
+	moved="$(git -C "$FAR" rev-parse HEAD)"
+	echo two >version
+	commit
+
+	run ./script
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"FAIL 125 Far"* ]]
+	[ "$(git -C "$FAR" rev-parse HEAD)" = "$moved" ]
+}
+
+@test "amending the local commit still pushes on the next remote run" {
+	write script "check \"Far\" \"cat version\" --remote localhost:$FAR"
+	echo one >version
+	commit
+	./script >/dev/null
+	echo two >version
+	git add -A
+	git commit --quiet --amend -m "Scripts"
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"two"* ]]
+}
+
+@test "a remote run from a detached HEAD runs on the far side" {
+	write script "check \"Far\" \"pwd\" --remote localhost:$FAR"
+	commit
+	git checkout --quiet --detach
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"$FAR"* ]]
+}
+
 @test "Ctrl-C during a remote group stops the script here" {
 	script --version 2>/dev/null | grep -q util-linux || skip "Needs util-linux's script, to type Ctrl-C."
 	write inner 'check "Slow" "sleep 5"'
