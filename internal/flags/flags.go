@@ -6,13 +6,16 @@ package flags
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 func Option(args []string, flag string) (string, []string, error) {
-	at := slices.Index(args, flag)
+	at := slices.IndexFunc(args, func(arg string) bool { return arg == flag || strings.HasPrefix(arg, flag+"=") })
 	switch {
 	case at < 0:
 		return "", args, nil
+	case args[at] != flag:
+		return strings.TrimPrefix(args[at], flag+"="), slices.Delete(slices.Clone(args), at, at+1), nil
 	case at+1 < len(args):
 		return args[at+1], slices.Delete(slices.Clone(args), at, at+2), nil
 	default:
