@@ -35,7 +35,8 @@ func (t there) group(s *Session, group *run.Group, stop *process.Stop) int {
 }
 
 func join(s *Session, far remote.Checkout, group *run.Group, stop *process.Stop) int {
-	stub := run.NewStub(s.dir, group, terminal.Of(s.dir).Columns)
+	display := terminal.Of(s.dir)
+	stub := run.NewStub(s.dir, group, display.Columns, display.Color)
 
 	code := process.Run(far.Join(stub), stop)
 	fetchErr := far.Fetch(stub, group.Dir, stop)

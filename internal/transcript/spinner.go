@@ -11,14 +11,15 @@ import (
 	"time"
 
 	"github.com/thehale/preflight/internal/report"
+	"github.com/thehale/preflight/internal/terminal"
 )
 
 var frames = []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
 
 const clearLine = "\r\033[K"
 
-func Spin(in io.Reader, out, log io.Writer, depth, width int) error {
-	spinner := &spinner{out: out, depth: depth, width: width}
+func Spin(in io.Reader, log io.Writer, depth int, display terminal.Display) error {
+	spinner := &spinner{display: display, depth: depth}
 	stop := spinner.start()
 	_, err := io.Copy(io.MultiWriter(log, &spinner.tail), in)
 	stop()
@@ -26,9 +27,9 @@ func Spin(in io.Reader, out, log io.Writer, depth, width int) error {
 }
 
 type spinner struct {
-	out          io.Writer
-	tail         tail
-	depth, width int
+	display terminal.Display
+	tail    tail
+	depth   int
 }
 
 func (s *spinner) start() func() {
@@ -39,7 +40,7 @@ func (s *spinner) start() func() {
 	return func() {
 		close(done)
 		drawing.Wait()
-		_, _ = fmt.Fprint(s.out, clearLine)
+		s.display.Print(clearLine)
 	}
 }
 
@@ -52,14 +53,14 @@ func (s *spinner) draw(done chan struct{}) {
 		case <-done:
 			return
 		case <-ticker.C:
-			_, _ = fmt.Fprint(s.out, clearLine+s.line(frame))
+			s.display.Print(clearLine + s.line(frame))
 		}
 	}
 }
 
 func (s *spinner) line(frame int) string {
 	shown := fmt.Sprintf("%c %s", frames[frame%len(frames)], s.tail.String())
-	return report.FittedNote(s.depth, s.width, shown)
+	return report.FittedNote(s.depth, s.display.Columns, shown)
 }
 
 type tail struct {

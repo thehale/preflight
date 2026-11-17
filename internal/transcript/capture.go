@@ -32,7 +32,7 @@ func record(session string, row *run.Entry, printed io.Reader) error {
 
 func render(session string, row *run.Entry, printed io.Reader, log io.Writer) error {
 	if display := terminal.Of(session); display.Live() {
-		return Spin(printed, os.Stdout, log, row.Depth, display.Columns)
+		return Spin(printed, log, row.Depth, display)
 	} else {
 		_, err := io.Copy(io.MultiWriter(os.Stdout, log), printed)
 		return err

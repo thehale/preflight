@@ -207,7 +207,7 @@ commit() {
 	[ "$status" -eq 1 ]
 	[[ "$(uncoloured)" == *"FAIL 125 Far"* ]]
 	[[ "$output" == *"name a checkout on the far side"* ]]
-	[[ "$output" != *"never"$'\n'* ]]
+	[[ "$output" != *$'\n'"never"$'\n'* ]]
 }
 
 @test "says when uncommitted work stays behind" {

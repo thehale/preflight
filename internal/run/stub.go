@@ -16,9 +16,9 @@ type Stub struct {
 	Group *Group
 }
 
-func NewStub(session string, group *Group, columns int) Stub {
+func NewStub(session string, group *Group, columns int, color bool) Stub {
 	settings, _ := Of(session)
-	settings.Depth, settings.Started, settings.Columns = group.Depth, time.Now(), columns
+	settings.Depth, settings.Started, settings.Columns, settings.Color = group.Depth, time.Now(), columns, color
 
 	return Stub{
 		ID:    strings.ToLower(rand.Text()),

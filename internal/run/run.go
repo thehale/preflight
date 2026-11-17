@@ -19,6 +19,7 @@ type Run struct {
 	Started          time.Time `json:"started"`
 	Depth            int       `json:"depth,omitempty"`
 	Columns          int       `json:"columns,omitempty"`
+	Color            bool      `json:"color,omitempty"`
 }
 
 const settings = "run.json"

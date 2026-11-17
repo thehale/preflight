@@ -4,9 +4,7 @@
 package transcript
 
 import (
-	"fmt"
 	"io"
-	"os"
 
 	"github.com/thehale/preflight/internal/report"
 	"github.com/thehale/preflight/internal/terminal"
@@ -14,9 +12,9 @@ import (
 
 func Quiet(printed io.Reader, log io.Writer, depth int, display terminal.Display, note string) error {
 	if display.Live() {
-		return Spin(printed, os.Stdout, log, depth, display.Columns)
+		return Spin(printed, log, depth, display)
 	} else {
-		fmt.Println(report.Note(depth, note))
+		display.Print(report.Note(depth, note) + "\n")
 		_, err := io.Copy(log, printed)
 		return err
 	}

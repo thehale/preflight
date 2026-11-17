@@ -88,3 +88,25 @@ preflight end "${PIPESTATUS[0]}"'
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"Skips count as failures"* ]]
 }
+
+@test "a run whose output is piped prints no color" {
+	plain script 'preflight check "Yes" "true"'
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"PASS 0 Yes"* ]]
+	! grep -q $'\e\\[[0-9;]*m' <<<"$output"
+}
+
+@test "a run on a terminal prints color unless NO_COLOR is set" {
+	script --version 2>/dev/null | grep -q util-linux || skip "Needs util-linux's script, to give the script a terminal."
+	plain inner 'preflight check "Yes" "true"'
+
+	run script -qec ./inner /dev/null
+	[[ "$output" == *$'\e[32mPASS'* ]]
+
+	NO_COLOR=1 run script -qec ./inner /dev/null
+	[[ "$output" == *"PASS 0 Yes"* ]]
+	! grep -q $'\e\\[[0-9;]*m' <<<"$output"
+}

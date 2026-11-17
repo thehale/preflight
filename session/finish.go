@@ -4,15 +4,14 @@
 package session
 
 import (
-	"fmt"
-
 	"github.com/thehale/preflight/internal/report"
 	"github.com/thehale/preflight/internal/run"
+	"github.com/thehale/preflight/internal/terminal"
 )
 
 func summarize(finished run.Run, rows run.Rows, code int) int {
 	if len(rows) > 0 {
-		fmt.Print(report.Summary(finished, rows, code))
+		terminal.Of(finished.Dir).Print(report.Summary(finished, rows, code))
 	}
 	if finished.SkipsAreFailures {
 		return strict(rows, exit(rows, code))

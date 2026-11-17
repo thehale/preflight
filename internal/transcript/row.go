@@ -13,7 +13,7 @@ import (
 
 func Begin(session string, row run.Row) error {
 	err := run.Begin(session, row)
-	fmt.Print(report.Heading(row))
+	terminal.Of(session).Print(report.Heading(row))
 	return err
 }
 
