@@ -76,7 +76,12 @@ anything failed.
 ```bash
 bin/ci --skips-are-failures  # a skip fails the run
 bin/ci --verbose             # full output instead of a spinner
+NO_COLOR=1 bin/ci            # no color, even at a terminal
 ```
+
+preflight colors its output only on a terminal, and draws a spinner only
+there. `preflight help` lists every command, and `preflight help COMMAND`
+gives one command's usage.
 
 ## Installation
 
