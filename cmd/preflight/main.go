@@ -4,11 +4,11 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/thehale/preflight/session"
 )
@@ -32,6 +32,8 @@ var commands = []command{
 	{"--version", "preflight --version", printVersion},
 }
 
+var aliases = map[string]string{"": "help", "-h": "help", "--help": "help"}
+
 var errUsage = errors.New("usage")
 
 func exactly(args []string, count int) error {
@@ -52,15 +54,39 @@ func main() {
 }
 
 func dispatch(args []string) (int, error) {
-	name := append(args, "")[0]
-	if at := slices.IndexFunc(commands, func(c command) bool { return c.name == name }); at >= 0 {
-		return commands[at].called(args[1:])
+	name, rest := canonical(append(args, "")[0]), args[min(1, len(args)):]
+	if c, found := find(name); found {
+		return c.call(rest)
+	} else if name == "help" {
+		return help(rest)
 	} else {
-		return 2, errors.New(usage())
+		return 2, unknown(name)
 	}
 }
 
-func (c command) called(args []string) (int, error) {
+func canonical(name string) string {
+	return cmp.Or(aliases[name], name)
+}
+
+func find(name string) (command, bool) {
+	at := slices.IndexFunc(commands, func(c command) bool { return c.name == name })
+	if at >= 0 {
+		return commands[at], true
+	} else {
+		return command{}, false
+	}
+}
+
+func (c command) call(args []string) (int, error) {
+	if slices.Equal(args, []string{"-h"}) || slices.Equal(args, []string{"--help"}) {
+		fmt.Println("usage: " + c.usage)
+		return 0, nil
+	} else {
+		return c.perform(args)
+	}
+}
+
+func (c command) perform(args []string) (int, error) {
 	code, err := c.run(args)
 	if errors.Is(err, errUsage) {
 		return code, errors.New("usage: " + c.usage)
@@ -69,12 +95,8 @@ func (c command) called(args []string) (int, error) {
 	}
 }
 
-func usage() string {
-	lines := []string{}
-	for _, c := range commands {
-		lines = append(lines, c.usage)
-	}
-	return "usage: " + strings.Join(lines, "\n       ")
+func unknown(name string) error {
+	return fmt.Errorf("%q is not a command; run preflight help to list them", name)
 }
 
 func current(runs func(s *session.Session) (int, error)) (int, error) {

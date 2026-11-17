@@ -110,3 +110,26 @@ preflight end "${PIPESTATUS[0]}"'
 	[[ "$output" == *"PASS 0 Yes"* ]]
 	! grep -q $'\e\\[[0-9;]*m' <<<"$output"
 }
+
+@test "preflight with no command prints its help and succeeds" {
+	run --separate-stderr preflight
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"preflight check NAME COMMAND"* ]]
+	[[ "$output" == *"examples:"* ]]
+}
+
+@test "--help on a command prints that command's usage and succeeds" {
+	run --separate-stderr preflight check --help
+
+	[ "$status" -eq 0 ]
+	[ "$output" == "usage: preflight check NAME COMMAND [--remote DESTINATION] [--remote-setup COMMAND]" ]
+}
+
+@test "an unknown command names the way to list them, and exits 2" {
+	run --separate-stderr preflight chekc
+
+	[ "$status" -eq 2 ]
+	[ "$output" == "" ]
+	[[ "$stderr" == *"run preflight help"* ]]
+}
