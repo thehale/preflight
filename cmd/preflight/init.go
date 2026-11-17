@@ -48,7 +48,7 @@ func open(options session.Options, printed func(s *session.Session) string) (int
 		fmt.Print(printed(s))
 		return 0, nil
 	} else {
-		return 2, err
+		return 1, err
 	}
 }
 

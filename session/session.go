@@ -155,7 +155,7 @@ func (s *Session) Finish(code int) int {
 
 	if err := errors.Join(err, readErr); err != nil {
 		process.Complain(err)
-		return 2
+		return 1
 	} else if finished.Dir == s.dir {
 		return summarize(finished, rows, code)
 	} else {

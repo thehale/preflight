@@ -26,7 +26,7 @@ func status(err error) (int, error) {
 	if err == nil {
 		return 0, nil
 	} else {
-		return 2, err
+		return 1, err
 	}
 }
 

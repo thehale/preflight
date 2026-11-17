@@ -140,3 +140,15 @@ preflight end "${PIPESTATUS[0]}"'
 	[ "$output" == "" ]
 	[[ "$stderr" == *"run preflight help"* ]]
 }
+
+@test "a row refused while another is open exits 1, and a misused command exits 2" {
+	plain script 'preflight begin "One" "true"
+preflight begin "Two" "true" || echo "refused with $?"
+preflight end || echo "misused with $?"
+preflight end 0'
+
+	run ./script
+
+	[[ "$output" == *"refused with 1"* ]]
+	[[ "$output" == *"misused with 2"* ]]
+}
