@@ -29,10 +29,10 @@ var commands = []command{
 	{"end", "preflight end EXIT_CODE", end},
 	{"finish", "preflight finish [CODE]", finish},
 	{"remote", "preflight remote [--setup COMMAND] DESTINATION -- COMMAND [ARGS]", relay},
-	{"--version", "preflight --version", printVersion},
+	{"version", "preflight version", printVersion},
 }
 
-var aliases = map[string]string{"": "help", "-h": "help", "--help": "help"}
+var aliases = map[string]string{"": "help", "-h": "help", "--help": "help", "--version": "version"}
 
 var errUsage = errors.New("usage")
 

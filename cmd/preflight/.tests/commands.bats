@@ -80,6 +80,13 @@ preflight end "${PIPESTATUS[0]}"'
 	[ "$output" == "dev" ]
 }
 
+@test "preflight version prints the version as --version does" {
+	run preflight version
+
+	[ "$status" -eq 0 ]
+	[ "$output" == "dev" ]
+}
+
 @test "a script without eval exits with its run's code on its own" {
 	plain script 'preflight check "Yes" "true"; preflight skip "Later" "Needs a Mac."'
 
