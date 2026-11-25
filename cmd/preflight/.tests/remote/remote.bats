@@ -121,15 +121,15 @@ commit() {
 }
 
 @test "a remote group's rows and logs come back nested under it" {
-	write inner 'check "Inner" "echo from the far side"'
+	write inner 'check "Inner" "echo from the far side; exit 3"'
 	write script "group \"Far\" \"./inner\" --remote localhost:$FAR"
 	commit
 
 	run ./script
 
-	[ "$status" -eq 0 ]
-	[[ "$(uncoloured)" == *$'\n==> Far: Inner echo from the far side\n'* ]]
-	[[ "$(uncoloured)" == *"PASS 0   Inner"* ]]
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *$'\n==> Far: Inner echo from the far side; exit 3\n'* ]]
+	[[ "$(uncoloured)" == *"FAIL 3   Inner"* ]]
 	[ "$(grep -c "Summary" <<<"$output")" -eq 1 ]
 	[ "$(cat "$TMPDIR"/preflight-*/001-far/001-inner/log)" == "from the far side" ]
 	[ -z "$(ls "$FAR/.git/preflight/runs")" ]
@@ -205,12 +205,12 @@ group \"Far\" \"./inner\" --remote localhost:$FAR"
 }
 
 @test "setup output stays out of the check's log" {
-	write script "check \"Far\" \"echo checking\" --remote localhost:$FAR --remote-setup \"echo setting up\""
+	write script "check \"Far\" \"echo checking; false\" --remote localhost:$FAR --remote-setup \"echo setting up\""
 	commit
 
 	run ./script
 
-	[ "$status" -eq 0 ]
+	[ "$status" -eq 1 ]
 	[ "$(cat "$TMPDIR"/preflight-*/001-far/log)" == "checking" ]
 	[ "$(cat "$TMPDIR"/preflight-*/001-far/setup.log)" == "setting up" ]
 }

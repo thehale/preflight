@@ -338,13 +338,36 @@ GROUP'
 	[[ "$output" == *"args: --fix --verbose two words --skips-are-failures"* ]]
 }
 
-@test "saves each check's output to a file" {
-	write script 'check "Talks" "echo out; echo err >&2"'
+@test "keeps each check's output in a folder the summary names when a check fails" {
+	write script 'check "Talks" "echo out; echo err >&2; false"'
 
 	run ./script
 
 	[ "$(cat preflight-*/001-talks/log)" == "$(printf 'out\nerr')" ]
 	[[ "$output" == *"Each check's output is in "*"preflight-"* ]]
+}
+
+@test "removes the run's folder when the run passes, and names none" {
+	write script 'check "Talks" "echo out"; skip "Later" "Needs a Mac."'
+
+	run ./script
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"output is in"* ]]
+
+	run preflight check "Bare" "true"
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"output is in"* ]]
+
+	[ -z "$(ls -d preflight-* 2>/dev/null)" ]
+}
+
+@test "keeps the run's folder when a bare check fails or skips fail the run" {
+	write script 'skip "Later" "Needs a Mac."'
+
+	run preflight check "Bare" "false"
+	run ./script --skips-are-failures
+
+	[ "$(ls -d preflight-* | wc -l)" -eq 2 ]
 }
 
 @test "--fix runs only the fix commands, one at a time in the order declared" {
@@ -465,6 +488,8 @@ check "After" "echo AFTER"'
 	[ ! -e stubborn ]
 	[[ "$(uncoloured "$(cat out)")" == *"PASS 0 Quick"*"STOP 130 Slow"*"STOP 130 Stubborn"*"STOP 130 Own code"* ]]
 	[[ "$(cat out)" == *"Ctrl-C stopped the run"* ]]
+	[[ "$(cat out)" == *"Each check's output is in "* ]]
+	[ -n "$(ls -d preflight-*)" ]
 	[[ "$(cat out)" != *$'\n'"AFTER"* ]]
 }
 

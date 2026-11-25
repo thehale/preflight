@@ -34,13 +34,9 @@ func begin(settings run.Run, gather Collect, funcs Funcs) int {
 
 func Far(root string, gather Collect) int {
 	if err := collect.WritePrelude(root); err == nil {
-		rows, code, stop := perform(root, gather, nil)
+		rows, stop := perform(root, gather, nil)
 		stop.Rethrow()
-		if code == 0 && failed(rows) {
-			return 1
-		} else {
-			return code
-		}
+		return exitCode(rows, run.Failed, run.Stopped)
 	} else {
 		process.Complain(err)
 		return 1

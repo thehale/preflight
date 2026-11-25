@@ -18,10 +18,13 @@ func Summary(finished run.Run, rows run.Rows) string {
 		lines = append(lines, Line(row))
 	}
 	lines = append(lines, total(finished), "")
-	lines = append(lines, Verdict(rows, finished.SkipsAreFailures))
-	lines = append(lines, "Each check's output is in "+finished.Dir, "")
+	lines = append(lines, Verdict(rows, finished.SkipsAreFailures), "")
 
 	return strings.Join(lines, "\n")
+}
+
+func Kept(dir string) string {
+	return "Each check's output is in " + dir + "\n"
 }
 
 func title(name string) string {

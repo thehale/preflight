@@ -61,7 +61,6 @@ PASS 0   Integration bin/test integration (4.95s)
 TOTAL (4.97s)
 
 All checks passed successfully!
-Each check's output is in /tmp/preflight-2892429638
 ```
 
 preflight runs the script to collect its checks, then runs them all at once and
