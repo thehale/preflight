@@ -29,10 +29,7 @@ func WritePrelude(root string) error {
 }
 
 func Bash(group string, args ...string) *exec.Cmd {
-	shell := exec.Command("bash", args...)
-	shell.Stdin = os.Stdin
-	shell.Env = append(Environ(), Variable+"="+group, "BASH_ENV="+filepath.ToSlash(run.StateOf(group)))
-	return shell
+	return load(run.StateOf(group), append(Environ(), Variable+"="+group), args...)
 }
 
 func Current() string {
@@ -49,9 +46,15 @@ func Environ() []string {
 }
 
 func Replay(check *run.Check) *exec.Cmd {
-	shell := exec.Command("bash", "-c", check.Detail)
-	shell.Stdin, shell.Dir = os.Stdin, check.Workdir
-	shell.Env = append(slices.Clone(check.Env), "BASH_ENV="+filepath.ToSlash(check.State()))
+	shell := load(check.State(), slices.Clone(check.Env), "-c", check.Detail)
+	shell.Dir = check.Workdir
+	return shell
+}
+
+func load(state string, env []string, args ...string) *exec.Cmd {
+	shell := exec.Command("bash", append([]string{"--norc"}, args...)...)
+	shell.Stdin = os.Stdin
+	shell.Env = append(env, "BASH_ENV="+filepath.ToSlash(state))
 	return shell
 }
 
