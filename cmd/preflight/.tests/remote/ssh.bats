@@ -52,19 +52,19 @@ load helpers
 }
 
 @test "two repositories run at once without waiting on each other" {
-	local one="$BATS_TEST_TMPDIR/one" two="$BATS_TEST_TMPDIR/two"
+	local one="$BATS_TEST_TMPDIR/one" two="$BATS_TEST_TMPDIR/two" meet="$BATS_TEST_TMPDIR/meet"
+	printf '#!/usr/bin/env bash\nfor _ in $(seq 50); do ls "$@" >/dev/null 2>&1 && exit 0; sleep 0.1; done\nexit 1\n' >"$meet"
+	chmod +x "$meet"
 	for repo in "$one" "$two"; do
 		git init --quiet "$repo"
-		(cd "$repo" && write script "check \"Far\" \"true\" --remote localhost:$repo-far --remote-setup \"sleep 2\"" && commit)
+		(cd "$repo" && write script "check \"Far\" \"true\" --remote localhost:$repo-far --remote-setup \"touch $repo.set; $meet $one.set $two.set\"" && commit)
 	done
 
-	local start=$SECONDS
 	(cd "$one" && ./script >out 2>&1) &
 	local first=$!
 	(cd "$two" && ./script >out 2>&1) &
 	wait "$first" "$!"
 
-	((SECONDS - start < 4))
 	[[ "$(cat "$one/out" "$two/out")" != *"Waiting for another run"* ]]
 	[[ "$(cat "$one/out")" == *"All checks passed"* ]]
 	[[ "$(cat "$two/out")" == *"All checks passed"* ]]
