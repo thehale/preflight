@@ -54,7 +54,6 @@ configure() {
 		  IdentitiesOnly yes
 		  UserKnownHostsFile $SSHD_DIR/known_hosts
 		  StrictHostKeyChecking accept-new
-		  BatchMode yes
 	CONFIG
 }
 
