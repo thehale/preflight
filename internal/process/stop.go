@@ -24,6 +24,7 @@ type Stop struct {
 	front    *exec.Cmd
 	trees    []tree
 	caught   chan struct{}
+	grace    time.Duration
 }
 
 type grouping int
@@ -33,8 +34,6 @@ const (
 	apart
 	inTurn
 )
-
-const grace = time.Second
 
 func Listen() *Stop {
 	return listen(here)
@@ -49,7 +48,7 @@ func ListenInTurn() *Stop {
 }
 
 func listen(grouping grouping) *Stop {
-	stop := &Stop{signals: make(chan os.Signal, 4), grouping: grouping, caught: make(chan struct{})}
+	stop := &Stop{signals: make(chan os.Signal, 4), grouping: grouping, caught: make(chan struct{}), grace: time.Second}
 	signal.Notify(stop.signals, os.Interrupt, syscall.SIGTERM)
 	go stop.listen()
 	return stop
@@ -83,7 +82,7 @@ func (s *Stop) forward(received os.Signal) {
 }
 
 func (s *Stop) reap() {
-	time.Sleep(grace)
+	time.Sleep(s.grace)
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	for _, tree := range s.trees {
@@ -211,7 +210,7 @@ func stopped(exitCode int) bool {
 func (s *Stop) await() {
 	select {
 	case <-s.caught:
-	case <-time.After(grace):
+	case <-time.After(s.grace):
 	}
 }
 
