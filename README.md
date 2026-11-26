@@ -7,7 +7,7 @@ SPDX-License-Identifier: MPL-2.0
 
 # preflight
 
-A cross-platform local CI runner.
+Powerful local CI for Windows, MacOS, and Linux.
 
 <!-- BADGES -->
 [![License: MPL-2.0](https://badgen.net/github/license/thehale/preflight)](https://github.com/thehale/preflight/blob/main/LICENSE)
