@@ -4,6 +4,8 @@
 # shellcheck shell=bash
 
 unset BASH_ENV
+# shellcheck disable=SC2034
+declare +x PREFLIGHT_RUN=1
 
 check() { __preflight_declare check "$@"; }
 
@@ -76,7 +78,7 @@ __preflight_state() {
 	[ "$#" -eq 0 ] || declare -f "$@"
 	echo 'PWD=$__preflight_pwd'
 	echo 'if [ "$__preflight_group" = __preflight_unset ]; then unset PREFLIGHT_GROUP; else PREFLIGHT_GROUP=$__preflight_group; fi'
-	echo "unset __preflight_pwd __preflight_group __preflight_state __preflight_name __preflight_path __preflight_count __preflight_functions __preflight_sources __preflight_defined"
+	echo "unset PREFLIGHT_RUN __preflight_pwd __preflight_group __preflight_state __preflight_name __preflight_path __preflight_count __preflight_functions __preflight_sources __preflight_defined"
 	echo "exec 9>&2 2>/dev/null"
 	shopt -p
 	set +o

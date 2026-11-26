@@ -191,7 +191,7 @@ export SETTING=later'
 }
 
 @test "a check sees none of preflight's own names" {
-	write script 'check "Clean" "[ -z \"\${BASH_ENV:-}\" ] && [ -z \"\${PREFLIGHT_GROUP:-}\" ] && ! declare -F check"'
+	write script 'check "Clean" "[ -z \"\${BASH_ENV:-}\" ] && [ -z \"\${PREFLIGHT_GROUP:-}\" ] && [ -z \"\${PREFLIGHT_RUN:-}\" ] && ! declare -F check"'
 
 	run ./script
 
@@ -246,6 +246,20 @@ check "Mine" "true"'
 	[ "$(grep -c "Summary" <<<"$output")" -eq 2 ]
 }
 
+@test "a bash script that tests PREFLIGHT_RUN hands itself to preflight run, from a check too" {
+	printf '#!/usr/bin/env bash\nset -e\n[[ -n "${PREFLIGHT_RUN:-}" ]] || exec preflight run "$0" "$@"\n%s\n' 'check "Inner" "true"' >inner
+	chmod +x inner
+	write script 'check "Outer" "./inner"'
+
+	run ./inner
+	[ "$status" -eq 0 ]
+	[ "$(grep -c "Summary" <<<"$output")" -eq 1 ]
+
+	run ./script
+	[ "$status" -eq 0 ]
+	[ "$(grep -c "Summary" <<<"$output")" -eq 2 ]
+}
+
 @test "a check runs with the functions, variables and options of the line that declares it" {
 	printf 'greet() { echo "hello $1"; }\n' >lib
 	write script 'source ./lib
@@ -288,6 +302,30 @@ GROUP'
 
 	[ "$status" -eq 0 ]
 	[[ "$(uncoloured)" == *"PASS 0   Inner"* ]]
+}
+
+@test "state sourced above the PREFLIGHT_RUN test reaches the checks" {
+	printf 'greet() { echo "hello"; }\n' >lib
+	printf '#!/usr/bin/env bash\nset -e\nsource ./lib\n[[ -n "${PREFLIGHT_RUN:-}" ]] || exec preflight run "$0" "$@"\n%s\n' 'check "Greet" "greet"' >script
+	chmod +x script
+
+	run ./script --verbose
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"hello"* ]]
+}
+
+@test "a script that a check runs starts without the declaring line's state" {
+	printf '#!/usr/bin/env bash\nset -e\n[[ -n "${PREFLIGHT_RUN:-}" ]] || exec preflight run "$0" "$@"\n%s\n' 'check "Inner" "! declare -F outer && [ -z \"\${secret:-}\" ]"' >inner
+	chmod +x inner
+	write script 'outer() { :; }
+secret="not exported"
+check "Outer" "./inner"'
+
+	run ./script
+
+	[ "$status" -eq 0 ]
+	[ "$(grep -c "Summary" <<<"$output")" -eq 2 ]
 }
 
 @test "a skip is neither a pass nor a failure" {

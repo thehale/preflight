@@ -100,7 +100,7 @@ contain() {
 
 write() {
 	printf '#!/usr/bin/env bash\nset -euo pipefail\nPATH=%q:"$PATH"\n%s\n%s\n' "$BATS_FILE_TMPDIR/bin" \
-		'declare -F check >/dev/null || exec preflight run "$0" "$@"' "$2" >"$1"
+		'[[ -n "${PREFLIGHT_RUN:-}" ]] || exec preflight run "$0" "$@"' "$2" >"$1"
 	chmod +x "$1"
 }
 

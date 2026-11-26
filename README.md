@@ -29,7 +29,8 @@ A cross-platform local CI runner.
 ## Quickstart
 
 ```bash
-#!/usr/bin/env preflight
+#!/usr/bin/env bash
+[[ -n "${PREFLIGHT_RUN:-}" ]] || exec preflight run "$0" "$@"
 
 check "Lint" "bin/lint"
 check "Format" "bin/format --check" --fix "bin/format"
