@@ -3,8 +3,17 @@
 
 # shellcheck shell=bash
 
+setup_file() {
+	build
+}
+
 build() {
 	go build -o "$BATS_FILE_TMPDIR/bin/preflight" "$(dirname "${BASH_SOURCE[0]}")/.."
+}
+
+setup() {
+	isolate
+	cd "${BATS_TEST_TMPDIR:?}" || return
 }
 
 isolate() {
@@ -29,15 +38,33 @@ interruptible() {
 	fi
 }
 
-# shellcheck disable=SC2034
 interrupt() {
-	local signal="$1"
-	shift
+	local signal="$1" ready="$2"
+	shift 2
+	launch "$@"
+	await "$ready"
+	finish "$signal"
+}
+
+launch() {
 	set -m
 	"$@" >out 2>&1 &
-	local running=$!
-	sleep 1
-	kill "-$signal" -- "-$running"
+	running=$!
+}
+
+await() {
+	local files file
+	read -ra files <<<"$1"
+	for file in "${files[@]}"; do
+		until [ -e "$file" ]; do
+			sleep 0.1
+		done
+	done
+}
+
+# shellcheck disable=SC2034
+finish() {
+	kill "-$1" -- "-$running"
 	code=0
 	wait "$running" || code=$?
 }

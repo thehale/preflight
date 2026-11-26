@@ -23,7 +23,7 @@ group "Bash" <<'BASH'
 	check "Order" "filelike bash | bashorder check" \
 		--fix "filelike bash | bashorder check --fix"
 	check "Portability" "filelike bash | bin/portable"
-	check "Test" "bats --recursive bin"
+	check "Test" "bin/batstest bin/.tests"
 BASH
 
 check "Actions: Lint" "actionlint"
@@ -45,12 +45,12 @@ group "Go" <<'GO'
 	check "Lint" "golangci-lint run" \
 		--fix "golangci-lint run --fix"
 	check "Test" "bin/gotest"
-	check "CLI: Test" "bin/clitest"
+	check "CLI: Test" "bin/batstest"
 	check "Build" "goreleaser build --snapshot --clean"
 GO
 
 if command -v sshd >/dev/null || [[ -x /usr/sbin/sshd ]]; then
-	check "Remote: Localhost" "bats cmd/preflight/.tests/remote"
+	check "Remote: Localhost" "bin/batstest cmd/preflight/.tests/remote"
 else
 	skip "Remote: Localhost" "Needs sshd, which stands in for a second machine."
 fi
@@ -59,7 +59,7 @@ if [[ -n "${PREFLIGHT_REMOTE_MACOS:-}" ]]; then
 	mac() { check "$@" --remote macos --remote-setup bin/setup; }
 	group "macOS" <<-'MACOS'
 		mac "Go: Test" "bin/gotest"
-		mac "CLI: Bash 3.2: Test" "PATH=/bin:\$PATH bin/clitest"
+		mac "CLI: Bash 3.2: Test" "PATH=/bin:\$PATH bin/batstest"
 	MACOS
 else
 	skip "macOS" "Set PREFLIGHT_REMOTE_MACOS in mise.local.toml to a Mac's user@host:checkout."
@@ -69,7 +69,7 @@ if [[ -n "${PREFLIGHT_REMOTE_WINDOWS:-}" ]]; then
 	windows() { check "$@" --remote windows --remote-setup bin/setup; }
 	group "Windows" <<-'WINDOWS'
 		windows "Go: Test" "bin/gotest"
-		windows "CLI: Test" "bin/clitest"
+		windows "CLI: Test" "bin/batstest"
 	WINDOWS
 else
 	skip "Windows" "Set PREFLIGHT_REMOTE_WINDOWS in mise.local.toml to a Windows machine's user@host:checkout."

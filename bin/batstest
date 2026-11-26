@@ -2,11 +2,12 @@
 # Copyright (c) 2026 Joseph Hale
 # SPDX-License-Identifier: MPL-2.0
 
-# Usage: bin/clitest
+# Usage: bin/batstest [DIRECTORY]
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # shellcheck source=bin/lib/tools
 source bin/lib/tools
 
-bats cmd/preflight/.tests
+trap 'kill 0' INT
+printf '%s\n' "${1:-cmd/preflight/.tests}"/*.bats | BATS_TEST_TIMEOUT=30 xargs -P 8 -n 1 bats
