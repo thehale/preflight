@@ -13,8 +13,6 @@ source bin/lib/tools
 source bin/lib/dogfood
 
 eval "$(preflight init -- "$@")"
-# shellcheck source=bin/lib/filelike
-source bin/lib/filelike
 
 if [[ "${1:-}" == "--fix" ]]; then
 	check "Bash: Shebang" "filelike bash | bin/shebang --fix '#!/usr/bin/env bash'"
