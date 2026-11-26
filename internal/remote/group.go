@@ -6,10 +6,8 @@ package remote
 import (
 	"archive/tar"
 	"errors"
-	"maps"
-	"os"
+	"io"
 	"os/exec"
-	"slices"
 	"strings"
 
 	"github.com/thehale/preflight/internal/process"
@@ -19,30 +17,27 @@ import (
 const runs = ".git/preflight/runs"
 
 func (c Checkout) Join(stub run.Stub) *exec.Cmd {
-	return c.ssh(c.joinScript(stub), piped)
+	return c.ssh(c.joinScript(stub), detached)
 }
 
 func (c Checkout) joinScript(stub run.Stub) string {
 	dir := stubDir(stub)
-	files := stub.Files()
-	lines := []string{mise + "; cd " + c.quoted(), "mkdir -p " + dir + "/" + run.StubGroup}
-
-	for _, name := range slices.Sorted(maps.Keys(files)) {
-		lines = append(lines, "printf %s "+process.Quote(files[name])+" >"+dir+"/"+name)
-	}
-	return strings.Join(append(lines,
-		`export PREFLIGHT_SESSION="$PWD/`+dir+`" PREFLIGHT_GROUP=`+process.Quote(stub.Group.Token)+" PREFLIGHT_REMOTE=0",
-		"exec bash -o pipefail -c "+process.Quote(stub.Group.Detail),
-	), " && ")
+	name, settings := stub.Settings()
+	return strings.Join([]string{
+		mise + "; cd " + c.quoted(),
+		"mkdir -p " + dir,
+		"printf %s " + process.Quote(settings) + " >" + dir + "/" + name,
+		"PREFLIGHT_REMOTE=0 exec preflight __far \"$PWD/" + dir + "\" " + process.Quote(stub.Command),
+	}, " && ")
 }
 
 func stubDir(stub run.Stub) string {
 	return runs + "/" + stub.ID
 }
 
-func (c Checkout) Fetch(stub run.Stub, into string, stop *process.Stop) error {
+func (c Checkout) Fetch(stub run.Stub, into string, notes io.Writer, stop *process.Stop) error {
 	ssh := c.ssh(c.fetchScript(stub), detached)
-	ssh.Stderr = os.Stderr
+	ssh.Stderr = notes
 	archive, err := ssh.StdoutPipe()
 
 	if err == nil {
@@ -60,7 +55,7 @@ func (c Checkout) Fetch(stub run.Stub, into string, stop *process.Stop) error {
 
 func (c Checkout) fetchScript(stub run.Stub) string {
 	dir := stubDir(stub)
-	return "cd " + c.quoted() + " && { [ ! -d " + dir + "/" + run.StubGroup + " ] || tar -cf - -C " + dir + "/" + run.StubGroup + " .; } && rm -rf " + dir
+	return "cd " + c.quoted() + " && { [ ! -d " + dir + " ] || tar -cf - -C " + dir + " .; } && rm -rf " + dir
 }
 
 func reap(sender *exec.Cmd, extractErr error) error {

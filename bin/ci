@@ -6,62 +6,73 @@
 
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
-# shellcheck source=bin/lib/tools
-source bin/lib/tools
-# shellcheck source=bin/lib/dogfood
-source bin/lib/dogfood
+if ! declare -F check >/dev/null; then
+	cd "$(dirname "${BASH_SOURCE[0]}")/.."
+	# shellcheck source=bin/lib/tools
+	source bin/lib/tools
+	# shellcheck source=bin/lib/dogfood
+	source bin/lib/dogfood
+	exec preflight run bin/ci "$@"
+fi
 
-eval "$(preflight init -- "$@")"
+group "Bash" <<'BASH'
+	check "Shebang" "filelike bash | bin/shebang '#!/usr/bin/env bash'" \
+		--fix "filelike bash | bin/shebang --fix '#!/usr/bin/env bash'"
+	check "Syntax" "filelike bash | xargs -n1 bash -n"
+	check "Lint" "filelike bash | xargs shellcheck --external-sources"
+	check "Format" "filelike bash | xargs shfmt --diff" \
+		--fix "filelike bash | xargs shfmt --write"
+	check "Order" "filelike bash | bashorder check" \
+		--fix "filelike bash | bashorder check --fix"
+	check "Portability" "filelike bash | bin/portable"
+	check "Test" "bats --recursive bin"
+BASH
 
-if [[ "${1:-}" == "--fix" ]]; then
-	check "Bash: Shebang" "filelike bash | bin/shebang --fix '#!/usr/bin/env bash'"
-	check "Bash: Format" "filelike bash | xargs shfmt --write"
-	check "Bash: Order" "filelike bash | bashorder check --fix"
-	check "YAML: Format" "bin/yamlformat --fix"
-	check "Markdown: Lint" "bin/markdownlint --fix"
-	check "License" "bin/copyright --fix"
+check "Actions: Lint" "actionlint"
+check "Actions: Audit" "zizmor --quiet .github"
+check "YAML: Format" "bin/yamlformat" \
+	--fix "bin/yamlformat --fix"
+check "Markdown: Lint" "bin/markdownlint" \
+	--fix "bin/markdownlint --fix"
+check "License" "bin/copyright" \
+	--fix "bin/copyright --fix"
+check "Secrets" "bin/secrets"
+check "Dependencies" "osv-scanner scan source --recursive --allow-no-lockfiles ."
 
-	check "Go: Format" "bin/goformat --fix"
-	check "Go: Lint" "golangci-lint run --fix"
-else
-	check "Bash: Shebang" "filelike bash | bin/shebang '#!/usr/bin/env bash'"
-	check "Bash: Syntax" "filelike bash | xargs -n1 bash -n"
-	check "Bash: Lint" "filelike bash | xargs shellcheck --external-sources"
-	check "Bash: Format" "filelike bash | xargs shfmt --diff"
-	check "Bash: Order" "filelike bash | bashorder check"
-	check "Bash: Portability" "filelike bash | bin/portable"
-	check "Bash: Test" "bats --recursive bin && bats cmd/preflight/.tests"
-	check "Actions: Lint" "actionlint"
-	check "Actions: Audit" "zizmor --quiet .github"
-	check "YAML: Format" "bin/yamlformat"
-	check "Markdown: Lint" "bin/markdownlint"
-	check "License" "bin/copyright"
-	check "Secrets" "bin/secrets"
-	check "Dependencies" "osv-scanner scan source --recursive --allow-no-lockfiles ."
-
-	check "Go: Format" "bin/goformat"
-	check "Go: Vet" "go vet ./..."
-	check "Go: Diagnostics" "bin/godiagnostics"
-	check "Go: Lint" "golangci-lint run"
-	check "Test" "go test -race -cover ./..."
+group "Go" <<'GO'
+	check "Format" "bin/goformat" \
+		--fix "bin/goformat --fix"
+	check "Vet" "go vet ./..."
+	check "Diagnostics" "bin/godiagnostics"
+	check "Lint" "golangci-lint run" \
+		--fix "golangci-lint run --fix"
+	check "Test" "bin/gotest"
+	check "CLI: Test" "bin/clitest"
 	check "Build" "goreleaser build --snapshot --clean"
+GO
 
-	if command -v sshd >/dev/null || [[ -x /usr/sbin/sshd ]]; then
-		check "Remote: Localhost" "bats cmd/preflight/.tests/remote"
-	else
-		skip "Remote: Localhost" "Needs sshd, which stands in for a second machine."
-	fi
+if command -v sshd >/dev/null || [[ -x /usr/sbin/sshd ]]; then
+	check "Remote: Localhost" "bats cmd/preflight/.tests/remote"
+else
+	skip "Remote: Localhost" "Needs sshd, which stands in for a second machine."
+fi
 
-	if [[ -n "${PREFLIGHT_REMOTE_MACOS:-}" ]]; then
-		group "macOS" "bin/test" --remote macos --remote-setup "bin/setup"
-	else
-		skip "macOS" "Set PREFLIGHT_REMOTE_MACOS in mise.local.toml to a Mac's user@host:checkout."
-	fi
+if [[ -n "${PREFLIGHT_REMOTE_MACOS:-}" ]]; then
+	mac() { check "$@" --remote macos --remote-setup bin/setup; }
+	group "macOS" <<-'MACOS'
+		mac "Go: Test" "bin/gotest"
+		mac "CLI: Bash 3.2: Test" "PATH=/bin:\$PATH bin/clitest"
+	MACOS
+else
+	skip "macOS" "Set PREFLIGHT_REMOTE_MACOS in mise.local.toml to a Mac's user@host:checkout."
+fi
 
-	if [[ -n "${PREFLIGHT_REMOTE_WINDOWS:-}" ]]; then
-		group "Windows" "bin/test" --remote windows --remote-setup "bin/setup"
-	else
-		skip "Windows" "Set PREFLIGHT_REMOTE_WINDOWS in mise.local.toml to a Windows machine's user@host:checkout."
-	fi
+if [[ -n "${PREFLIGHT_REMOTE_WINDOWS:-}" ]]; then
+	windows() { check "$@" --remote windows --remote-setup bin/setup; }
+	group "Windows" <<-'WINDOWS'
+		windows "Go: Test" "bin/gotest"
+		windows "CLI: Test" "bin/clitest"
+	WINDOWS
+else
+	skip "Windows" "Set PREFLIGHT_REMOTE_WINDOWS in mise.local.toml to a Windows machine's user@host:checkout."
 fi

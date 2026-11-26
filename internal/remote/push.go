@@ -21,6 +21,7 @@ func currentBranch() string {
 func (c Checkout) push(branch string, notes io.Writer, stop *process.Stop) error {
 	git := exec.Command("git", append([]string{"push", "--quiet"}, c.pushed(branch)...)...)
 	git.Stdout, git.Stderr = notes, notes
+	c.limitPush(git)
 
 	err := stop.Err()
 	if err == nil {

@@ -13,11 +13,12 @@ import (
 
 type Run struct {
 	Dir              string    `json:"-"`
-	Name             string    `json:"name"`
+	Title            string    `json:"title,omitempty"`
+	Fix              bool      `json:"fix,omitempty"`
 	SkipsAreFailures bool      `json:"skipsAreFailures"`
 	Verbose          bool      `json:"verbose"`
 	Started          time.Time `json:"started"`
-	Depth            int       `json:"depth,omitempty"`
+	Within           []string  `json:"within,omitempty"`
 	Columns          int       `json:"columns,omitempty"`
 	Color            bool      `json:"color,omitempty"`
 }
@@ -45,12 +46,12 @@ func save(path string, record any) error {
 	}
 }
 
-func Of(session string) (Run, error) {
+func Of(dir string) (Run, error) {
 	var run Run
-	dir, err := root(session)
+	root, err := root(dir)
 	if err == nil {
-		run.Dir = dir
-		return run, load(filepath.Join(dir, settings), &run)
+		run.Dir = root
+		return run, load(filepath.Join(root, settings), &run)
 	} else {
 		return run, err
 	}

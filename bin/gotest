@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Joseph Hale
+# SPDX-License-Identifier: MPL-2.0
+
+# Usage: bin/gotest
+
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# shellcheck source=bin/lib/tools
+source bin/lib/tools
+
+if [[ "$(go env CGO_ENABLED)" == 1 ]]; then
+	GORACE="atexit_sleep_ms=0 ${GORACE:-}" go test -race -cover ./...
+else
+	go test -cover ./...
+fi

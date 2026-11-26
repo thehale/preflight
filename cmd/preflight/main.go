@@ -9,8 +9,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
-
-	"github.com/thehale/preflight/session"
+	"strings"
 )
 
 type command struct {
@@ -19,15 +18,10 @@ type command struct {
 }
 
 var commands = []command{
-	{"init", `eval "$(preflight init [--name NAME] -- "$@")"`, initialize},
-	{"start", "preflight start [--name NAME] [--skips-are-failures] [--verbose]", start},
-	{"check", "preflight check NAME COMMAND [--remote DESTINATION] [--remote-setup COMMAND]", check},
-	{"group", "preflight group NAME COMMAND [--remote DESTINATION] [--remote-setup COMMAND]", group},
+	{"run", "preflight run FILE [--fix] [--verbose] [--skips-are-failures] [ARGS]", runFile},
+	{"check", "preflight check NAME COMMAND [--fix COMMAND] [--remote DESTINATION [--remote-setup COMMAND]]", check},
+	{"group", "preflight group NAME [COMMAND [--remote DESTINATION [--remote-setup COMMAND]]]", group},
 	{"skip", "preflight skip NAME REASON", skip},
-	{"begin", "preflight begin [--group] NAME [DETAIL]", begin},
-	{"watch", "... | preflight watch", watch},
-	{"end", "preflight end EXIT_CODE", end},
-	{"finish", "preflight finish [CODE]", finish},
 	{"remote", "preflight remote [--setup COMMAND] DESTINATION -- COMMAND [ARGS]", relay},
 	{"version", "preflight version", printVersion},
 }
@@ -55,7 +49,11 @@ func main() {
 
 func dispatch(args []string) (int, error) {
 	name, rest := canonical(append(args, "")[0]), args[min(1, len(args)):]
-	if c, found := find(name); found {
+	if strings.Contains(name, "/") {
+		return runFile(args)
+	} else if name == far.name {
+		return far.perform(rest)
+	} else if c, found := find(name); found {
 		return c.call(rest)
 	} else if name == "help" {
 		return help(rest)
@@ -97,13 +95,4 @@ func (c command) perform(args []string) (int, error) {
 
 func unknown(name string) error {
 	return fmt.Errorf("%q is not a command; run preflight help to list them", name)
-}
-
-func current(runs func(s *session.Session) (int, error)) (int, error) {
-	s, err := session.Current(os.Environ())
-	if err == nil {
-		return runs(s)
-	} else {
-		return 2, err
-	}
 }

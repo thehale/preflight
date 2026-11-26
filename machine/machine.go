@@ -28,7 +28,7 @@ func Named(name, setup string) Machine {
 	} else if isAddress(name) {
 		return Machine{destination: name, setup: setup}
 	} else {
-		return Machine{destination: strings.TrimSpace(os.Getenv(Variable(name))), setup: setup}
+		return Machine{destination: strings.TrimSpace(os.Getenv(variable(name))), setup: setup}
 	}
 }
 
@@ -43,8 +43,7 @@ func isAddress(name string) bool {
 
 var unsafe = regexp.MustCompile(`[^A-Z0-9]+`)
 
-// Variable is the environment variable that names the machine called name.
-func Variable(name string) string {
+func variable(name string) string {
 	return "PREFLIGHT_REMOTE_" + unsafe.ReplaceAllString(strings.ToUpper(name), "_")
 }
 
@@ -77,6 +76,6 @@ func (m Machine) Exec(words ...string) int {
 
 func (m Machine) relay(command string, stop *process.Stop) int {
 	create := func() (*os.File, error) { return os.CreateTemp("", "preflight-setup-*.log") }
-	setup := remote.Setup{Command: m.setup, Log: create, Display: terminal.Here()}
+	setup := remote.Setup{Command: m.setup, Log: create, Notes: os.Stderr, Display: terminal.Here()}
 	return remote.Run(m.destination, setup, stop, func(far remote.Checkout) int { return process.Run(far.Relay(command), stop) })
 }

@@ -20,7 +20,8 @@ serve() {
 	mkdir -p "$SSHD_DIR"
 	keys
 	configure "$(port)"
-	"$1" -f "$SSHD_DIR/sshd_config" -E "$SSHD_DIR/sshd.log"
+	"$1" -D -f "$SSHD_DIR/sshd_config" -E "$SSHD_DIR/sshd.log" </dev/null >/dev/null 2>&1 3>&- &
+	export SSHD_PID=$!
 	wrap "$(command -v ssh)"
 	listening
 }
@@ -46,6 +47,7 @@ configure() {
 		UsePAM no
 		PasswordAuthentication no
 		KbdInteractiveAuthentication no
+		SetEnv PATH="$BATS_FILE_TMPDIR/bin:$PATH"
 	CONFIG
 	cat >"$SSHD_DIR/ssh_config" <<-CONFIG
 		Host localhost
@@ -60,7 +62,8 @@ configure() {
 }
 
 wrap() {
-	printf '#!/usr/bin/env bash\nexec %q -F %q "$@"\n' "$1" "$SSHD_DIR/ssh_config" >"$BATS_FILE_TMPDIR/bin/ssh"
+	printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"${SSH_LOG:-/dev/null}"\nconfig=%q\nexec %q -F "${SSH_CONFIG:-$config}" "$@"\n' \
+		"$SSHD_DIR/ssh_config" "$1" >"$BATS_FILE_TMPDIR/bin/ssh"
 	chmod +x "$BATS_FILE_TMPDIR/bin/ssh"
 }
 
@@ -74,8 +77,8 @@ listening() {
 }
 
 teardown_file() {
-	if [[ -f "${SSHD_DIR:-}/sshd.pid" ]]; then
-		kill "$(cat "$SSHD_DIR/sshd.pid")"
+	if [[ -n "${SSHD_PID:-}" ]]; then
+		kill "$SSHD_PID"
 	fi
 }
 
@@ -96,8 +99,8 @@ contain() {
 }
 
 write() {
-	printf '#!/usr/bin/env bash\nset -euo pipefail\nPATH=%q:"$PATH"\neval "$(preflight init -- "$@")"\n%s\n' \
-		"$BATS_FILE_TMPDIR/bin" "$2" >"$1"
+	printf '#!/usr/bin/env bash\nset -euo pipefail\nPATH=%q:"$PATH"\n%s\n%s\n' "$BATS_FILE_TMPDIR/bin" \
+		'declare -F check >/dev/null || exec preflight run "$0" "$@"' "$2" >"$1"
 	chmod +x "$1"
 }
 
@@ -125,10 +128,25 @@ commit() {
 	run ./script
 
 	[ "$status" -eq 0 ]
+	[[ "$(uncoloured)" == *$'\n==> Far: Inner echo from the far side\n'* ]]
 	[[ "$(uncoloured)" == *"PASS 0   Inner"* ]]
 	[ "$(grep -c "Summary" <<<"$output")" -eq 1 ]
 	[ "$(cat "$TMPDIR"/preflight-*/001-far/001-inner/log)" == "from the far side" ]
 	[ -z "$(ls "$FAR/.git/preflight/runs")" ]
+}
+
+@test "a remote group's command declares its rows as it would here" {
+	printf '#!/usr/bin/env bash\npreflight check "Plain" "exit 3"\n' >plain
+	chmod +x plain
+	write script "group \"Script\" \"./plain\" --remote localhost:$FAR
+group \"Inline\" 'check \"Inline\" \"exit 4\"' --remote localhost:$FAR"
+	commit
+
+	run ./script
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"FAIL 3   Plain"* ]]
+	[[ "$(uncoloured)" == *"FAIL 4   Inline"* ]]
 }
 
 @test "a failure on the far side fails the group" {
@@ -151,6 +169,18 @@ commit() {
 
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"Skips count as failures"* ]]
+}
+
+@test "a remote group's script collects its own state on the far side" {
+	write inner 'check "Inner" "! declare -F near && [ -z \"\${secret:-}\" ]"'
+	write script "near() { :; }
+secret=\"not exported\"
+group \"Far\" \"./inner\" --remote localhost:$FAR"
+	commit
+
+	run ./script
+
+	[ "$status" -eq 0 ]
 }
 
 @test "the far side runs its own --remote where it is" {
@@ -196,6 +226,19 @@ commit() {
 	[[ "$output" == *"remote setup exited 3"* ]]
 	[[ "$output" == *"broken"* ]]
 	[ ! -e "$TMPDIR"/preflight-*/001-far/log ]
+}
+
+@test "every check that shares a failed setup shows its log" {
+	write script "check \"One\" \"true\" --remote localhost:$FAR --remote-setup \"echo broken; exit 3\"
+check \"Two\" \"true\" --remote localhost:$FAR --remote-setup \"echo broken; exit 3\""
+	commit
+
+	run ./script
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"FAIL 125 One"* ]]
+	[[ "$(uncoloured)" == *"FAIL 125 Two"* ]]
+	[ "$(grep -c '^broken$' <<<"$(uncoloured)")" -eq 2 ]
 }
 
 @test "a malformed address fails the check as a machine that was never reached" {
@@ -406,7 +449,7 @@ commit() {
 	[ "$output" == "hello" ]
 }
 
-@test "Ctrl-C during a remote group stops the script here" {
+@test "Ctrl-C during a remote group stops the run here" {
 	script --version 2>/dev/null | grep -q util-linux || skip "Needs util-linux's script, to type Ctrl-C."
 	write inner 'check "Slow" "sleep 5"'
 	write script "group \"Far\" \"./inner\" --remote localhost:$FAR; check \"After\" \"true\""
@@ -415,16 +458,156 @@ commit() {
 	run bash -c "{ sleep 2; printf '\\003'; sleep 5; } | script -qec ./script /dev/null"
 
 	[[ "$output" == *"Slow"* ]]
-	[[ "$output" != *"After"* ]]
+	[[ "$output" != *"==> After"* ]]
+	[[ "$output" == *"Ctrl-C stopped the run"* ]]
 }
 
-@test "a remote check reads the script's input, as a local one does" {
-	write script "check \"Input\" 'read -r line; test \"\$line\" = hello' --remote localhost:$FAR"
+@test "a remote check runs with no input on the far side" {
+	write script "check \"Input\" '[ -z \"\$(cat)\" ]' --remote localhost:$FAR"
 	commit
 
 	run bash -c 'printf "hello\n" | ./script'
 
 	[ "$status" -eq 0 ]
+}
+
+@test "a run delivers to and sets up each machine once, and runs its checks there at once" {
+	local marks="$BATS_TEST_TMPDIR"
+	printf '#!/usr/bin/env bash\nfor _ in $(seq 50); do [ -e "$1" ] && exit 0; sleep 0.1; done\nexit 1\n' >meet
+	chmod +x meet
+	write script "check \"One\" \"touch $marks/one; ./meet $marks/two\" --remote localhost:$FAR --remote-setup \"echo >>$marks/setups\"
+check \"Two\" \"touch $marks/two; ./meet $marks/one\" --remote localhost:$FAR --remote-setup \"echo >>$marks/setups\""
+	commit
+
+	SSH_LOG="$BATS_TEST_TMPDIR/ssh.log" run ./script
+
+	[ "$status" -eq 0 ]
+	[ "$(grep -c "git init" "$BATS_TEST_TMPDIR/ssh.log")" -eq 1 ]
+	[ "$(wc -l <"$marks/setups")" -eq 1 ]
+	[[ "$output" != *"Waiting for another run"* ]]
+}
+
+@test "another run waits until this run's checks on the machine finish" {
+	write script "check \"Slow\" \"sleep 2\" --remote localhost:$FAR"
+	commit
+	./script >/dev/null 2>&1 &
+	local first=$!
+	sleep 1
+
+	run ./script
+	wait "$first"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Waiting for another run to finish with localhost:$FAR"* ]]
+}
+
+@test "a fix run brings a remote group's fixes into the working tree" {
+	echo one >tracked
+	echo bye >gone
+	write inner 'check "Inner" "true" --fix "echo fixed >>tracked; rm gone; echo new >made"'
+	write script "group \"Far\" \"./inner\" --remote localhost:$FAR"
+	commit
+
+	run ./script --fix
+
+	[ "$status" -eq 0 ]
+	[ "$(cat tracked)" == "$(printf 'one\nfixed')" ]
+	[ ! -e gone ]
+	[ "$(cat made)" == "new" ]
+	[ -z "$(git -C "$FAR" status --porcelain)" ]
+	run ./script
+	[ "$status" -eq 0 ]
+}
+
+@test "a remote check's fixer that exists only on the far side fixes the working tree" {
+	echo messy >code
+	printf '#!/bin/sh\necho tidy >code\n' >"$BATS_TEST_TMPDIR/tidy"
+	chmod +x "$BATS_TEST_TMPDIR/tidy"
+	write script "check \"Format\" \"grep -qx tidy code\" --fix \".git/farbin/tidy\" --remote localhost:$FAR --remote-setup \"mkdir -p .git/farbin && cp $BATS_TEST_TMPDIR/tidy .git/farbin/\""
+	commit
+
+	run ./script --fix
+
+	[ "$status" -eq 0 ]
+	[ ! -e .git/farbin ]
+	[ "$(cat code)" == "tidy" ]
+}
+
+@test "remote fixes that clash with local edits fail the group and leave the working tree alone" {
+	echo one >tracked
+	write inner 'check "Inner" "true" --fix "echo far >tracked"'
+	write script "group \"Far\" \"./inner\" --remote localhost:$FAR"
+	commit
+	echo local >tracked
+
+	run ./script --fix
+
+	[ "$status" -eq 1 ]
+	[[ "$(uncoloured)" == *"FAIL 2 Far"* ]]
+	[[ "$output" == *"do not apply here"* ]]
+	[ "$(cat tracked)" == "local" ]
+	grep -q '^+far$' "$TMPDIR"/preflight-*/001-far/fixes.patch
+	[ -z "$(git -C "$FAR" status --porcelain)" ]
+}
+
+@test "each remote group's fixes land before the fixer after it runs" {
+	echo a >one
+	echo b >two
+	write first 'check "Fix" "true" --fix "echo far >one"'
+	write second 'check "Fix" "true" --fix "echo far >two"'
+	write script "group \"First\" \"./first\" --remote localhost:$FAR
+group \"Second\" \"./second\" --remote localhost:$FAR
+check \"After\" \"true\" --fix \"cat one two >seen\""
+	commit
+
+	run ./script --fix
+
+	[ "$status" -eq 0 ]
+	[ "$(cat seen)" == "$(printf 'far\nfar')" ]
+}
+
+@test "a remote group with nothing to fix leaves the working tree alone" {
+	write inner 'check "Inner" "true"'
+	write script "group \"Far\" \"./inner\" --remote localhost:$FAR"
+	commit
+
+	run ./script --fix
+
+	[ "$status" -eq 0 ]
+	[ -z "$(git status --porcelain)" ]
+}
+
+@test "preflight's ssh gives up on a host that is down or silent" {
+	write script "check \"Far\" \"true\" --remote localhost:$FAR"
+	commit
+
+	SSH_LOG="$BATS_TEST_TMPDIR/ssh.log" run ./script
+
+	[ "$status" -eq 0 ]
+	grep -q 'ConnectTimeout=15' "$BATS_TEST_TMPDIR/ssh.log"
+	[ -z "$(grep -v -e '-o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4' -e '^-G ' "$BATS_TEST_TMPDIR/ssh.log")" ]
+}
+
+@test "the user's ssh config sets its own wait for a host" {
+	write script "check \"Far\" \"true\" --remote localhost:$FAR"
+	commit
+	printf 'Host localhost\n  ConnectTimeout 5\n' | cat - "$SSHD_DIR/ssh_config" >"$BATS_TEST_TMPDIR/ssh_config"
+
+	SSH_CONFIG="$BATS_TEST_TMPDIR/ssh_config" SSH_LOG="$BATS_TEST_TMPDIR/ssh.log" run ./script
+
+	[ "$status" -eq 0 ]
+	[ -z "$(grep ConnectTimeout "$BATS_TEST_TMPDIR/ssh.log")" ]
+	grep -q 'ServerAliveInterval=15' "$BATS_TEST_TMPDIR/ssh.log"
+}
+
+@test "a remote command that ends with 255 says the connection may be lost" {
+	write script "check \"Far\" \"exit 255\" --remote localhost:$FAR"
+	commit
+
+	run ./script
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"lost the connection to localhost, or the command exited 255"* ]]
 }
 
 @test "clears what a stopped group left on the far side" {

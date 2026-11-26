@@ -11,6 +11,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/thehale/preflight/internal/terminal"
 )
 
 type Stop struct {
@@ -18,11 +20,36 @@ type Stop struct {
 	mutex    sync.Mutex
 	received os.Signal
 	command  *exec.Cmd
+	grouping grouping
+	front    *exec.Cmd
+	trees    []tree
 	caught   chan struct{}
 }
 
+type grouping int
+
+const (
+	here grouping = iota
+	apart
+	inTurn
+)
+
+const grace = time.Second
+
 func Listen() *Stop {
-	stop := &Stop{signals: make(chan os.Signal, 4), caught: make(chan struct{})}
+	return listen(here)
+}
+
+func ListenApart() *Stop {
+	return listen(apart)
+}
+
+func ListenInTurn() *Stop {
+	return listen(inTurn)
+}
+
+func listen(grouping grouping) *Stop {
+	stop := &Stop{signals: make(chan os.Signal, 4), grouping: grouping, caught: make(chan struct{})}
 	signal.Notify(stop.signals, os.Interrupt, syscall.SIGTERM)
 	go stop.listen()
 	return stop
@@ -37,38 +64,107 @@ func (s *Stop) listen() {
 func (s *Stop) handle(received os.Signal) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	s.record(received)
-	s.forward(received)
-}
-
-func (s *Stop) record(received os.Signal) {
 	first := s.received == nil
 	s.received = received
+	s.forward(received)
 	if first {
 		close(s.caught)
+		go s.reap()
 	}
 }
 
 func (s *Stop) forward(received os.Signal) {
+	for _, tree := range s.trees {
+		tree.signal(received)
+	}
 	if received == syscall.SIGTERM && s.command != nil {
 		_ = s.command.Process.Signal(received)
 	}
+}
+
+func (s *Stop) reap() {
+	time.Sleep(grace)
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	for _, tree := range s.trees {
+		tree.kill()
+	}
+}
+
+func (s *Stop) StartPiped(command *exec.Cmd) (*os.File, error) {
+	reader, writer, _ := os.Pipe()
+	command.Stdout, command.Stderr = writer, writer
+	err := s.Start(command)
+	_ = writer.Close()
+	return reader, err
 }
 
 func (s *Stop) Start(command *exec.Cmd) error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	if err := s.errLocked(); err == nil {
-		if err := command.Start(); err == nil {
-			s.command = command
-			return nil
-		} else {
-			return err
-		}
-	} else {
+	if err := s.errLocked(); err != nil {
 		return err
+	} else if s.grouping == here {
+		return s.startHere(command)
+	} else {
+		return s.startApart(command)
 	}
+}
+
+func (s *Stop) startApart(command *exec.Cmd) error {
+	front := s.seat(command)
+	separate(command, front)
+	err := command.Start()
+	if err == nil {
+		s.track(command, front)
+	}
+	return err
+}
+
+func (s *Stop) seat(command *exec.Cmd) bool {
+	terminal := command.Stdin == os.Stdin && terminal.IsTerminal(os.Stdin)
+	if terminal && s.grouping == apart {
+		command.Stdin = nil
+	}
+	return terminal && s.grouping == inTurn
+}
+
+func (s *Stop) track(command *exec.Cmd, front bool) {
+	s.trees = append(s.trees, enclose(command))
+	if front {
+		s.front = command
+	}
+}
+
+func (s *Stop) Release(command *exec.Cmd) {
+	if s.takeBack(command) && interrupted(command.ProcessState) {
+		s.handle(os.Interrupt)
+	}
+}
+
+func (s *Stop) takeBack(command *exec.Cmd) bool {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if s.front == command && command != nil {
+		s.front = nil
+		reclaim()
+		return true
+	} else {
+		return false
+	}
+}
+
+func interrupted(state *os.ProcessState) bool {
+	return state != nil && code(state) == 128+int(syscall.SIGINT)
+}
+
+func (s *Stop) startHere(command *exec.Cmd) error {
+	err := command.Start()
+	if err == nil {
+		s.command = command
+	}
+	return err
 }
 
 func (s *Stop) errLocked() error {
@@ -83,6 +179,14 @@ func (s *Stop) Err() error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	return s.errLocked()
+}
+
+func (s *Stop) Caught() <-chan struct{} {
+	return s.caught
+}
+
+func (s *Stop) Code() int {
+	return 128 + int(s.signal())
 }
 
 func (s *Stop) Rethrow() {
@@ -107,7 +211,7 @@ func stopped(exitCode int) bool {
 func (s *Stop) await() {
 	select {
 	case <-s.caught:
-	case <-time.After(time.Second):
+	case <-time.After(grace):
 	}
 }
 

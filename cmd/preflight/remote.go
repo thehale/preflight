@@ -5,6 +5,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/thehale/preflight/internal/flags"
 	"github.com/thehale/preflight/machine"
@@ -27,5 +28,13 @@ func wanted(command []string) error {
 		return nil
 	} else {
 		return errUsage
+	}
+}
+
+func split(args []string) ([]string, []string) {
+	if at := slices.Index(args, "--"); at >= 0 {
+		return args[:at], args[at+1:]
+	} else {
+		return args, nil
 	}
 }

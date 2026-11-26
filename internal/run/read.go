@@ -12,41 +12,30 @@ import (
 	"strings"
 )
 
-func Read(session string) (Rows, error) {
-	depth, err := depthOf(session)
-	rows := Rows{}
+func Read(root string) (Rows, error) {
+	settings, err := Of(root)
+	rows, readErr := read(root, 0, settings.Within)
+	return rows, errors.Join(err, readErr)
+}
 
-	for _, dir := range rowDirs(session) {
-		row, loadErr := loadRow(dir, depth)
+func read(group string, depth int, path []string) (Rows, error) {
+	rows := Rows{}
+	var err error
+
+	for _, dir := range rowDirs(group) {
+		row, loadErr := loadRow(dir, depth, path)
 		rows, err = append(rows, row), errors.Join(err, loadErr)
 	}
 	return rows, err
 }
 
-func depthOf(session string) (int, error) {
-	joined, err := Of(session)
-	if err == nil {
-		return joined.Depth + levels(joined.Dir, session), nil
-	} else {
-		return 0, err
-	}
-}
-
-func levels(top, dir string) int {
-	if dir == top {
-		return 0
-	} else {
-		return 1 + levels(top, filepath.Dir(dir))
-	}
-}
-
-func rowDirs(session string) []string {
-	entries, _ := os.ReadDir(session)
+func rowDirs(group string) []string {
+	entries, _ := os.ReadDir(group)
 	dirs := []string{}
 
 	for _, entry := range entries {
 		if entry.IsDir() && number(entry.Name()) > 0 {
-			dirs = append(dirs, filepath.Join(session, entry.Name()))
+			dirs = append(dirs, filepath.Join(group, entry.Name()))
 		}
 	}
 	return slices.SortedFunc(slices.Values(dirs), numerically)
@@ -62,9 +51,12 @@ func numerically(a, b string) int {
 	return number(filepath.Base(a)) - number(filepath.Base(b))
 }
 
-func loadRow(dir string, depth int) (Row, error) {
+func loadRow(dir string, depth int, path []string) (Row, error) {
 	stored := stored{Entry: Entry{Dir: dir, Depth: depth}}
-	if err := load(filepath.Join(dir, record), &stored); err == nil {
+	err := load(filepath.Join(dir, record), &stored)
+	stored.Path = append(slices.Clone(path), stored.Name)
+
+	if err == nil {
 		return stored.row()
 	} else {
 		return &Check{Entry: stored.Entry}, err

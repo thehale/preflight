@@ -5,6 +5,7 @@ package run
 
 import (
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -20,6 +21,7 @@ type Row interface {
 type Entry struct {
 	Dir     string    `json:"-"`
 	Depth   int       `json:"-"`
+	Path    []string  `json:"-"`
 	Name    string    `json:"name"`
 	Detail  string    `json:"detail"`
 	Started time.Time `json:"started"`
@@ -27,8 +29,23 @@ type Entry struct {
 }
 
 type Result struct {
-	Code int           `json:"code"`
-	Took time.Duration `json:"took"`
+	Code    int           `json:"code"`
+	Took    time.Duration `json:"took"`
+	Stopped bool          `json:"stopped,omitempty"`
+}
+
+type Remote struct {
+	Destination string `json:"destination,omitempty"`
+	Setup       string `json:"setup,omitempty"`
+}
+
+type Machine interface {
+	Destination() string
+	Setup() string
+}
+
+func On(m Machine) Remote {
+	return Remote{Destination: m.Destination(), Setup: m.Setup()}
 }
 
 func (e *Entry) Base() *Entry {
@@ -47,6 +64,10 @@ func (e *Entry) Children() Rows {
 	return nil
 }
 
+func (e *Entry) Title() string {
+	return strings.Join(e.Path, ": ")
+}
+
 func (e *Entry) Log() string {
 	return filepath.Join(e.Dir, "log")
 }
@@ -55,8 +76,32 @@ func (e *Entry) SetupLog() string {
 	return filepath.Join(e.Dir, "setup.log")
 }
 
+func (e *Entry) State() string {
+	return StateOf(e.Dir)
+}
+
+func StateOf(dir string) string {
+	return filepath.Join(dir, "shell-state.bash")
+}
+
+func (e *Entry) Patch() string {
+	return filepath.Join(e.Dir, "fixes.patch")
+}
+
+func (e *Entry) stopped() bool {
+	return e.Result != nil && e.Result.Stopped
+}
+
+func (e *Entry) broke() bool {
+	return e.Result == nil || (e.Result.Code != 0 && !e.Result.Stopped)
+}
+
 type Check struct {
 	Entry
+	Remote
+	Fix     string
+	Workdir string
+	Env     []string
 }
 
 func NewCheck(name, command string) *Check {
@@ -64,31 +109,49 @@ func NewCheck(name, command string) *Check {
 }
 
 func (c *Check) Status() Status {
-	if c.broke() {
+	switch {
+	case c.stopped():
+		return Stopped
+	case c.broke():
 		return Failed
-	} else {
+	default:
 		return Passed
 	}
 }
 
-func (e *Entry) broke() bool {
-	return e.Result == nil || e.Result.Code != 0
+type Shelled interface {
+	Row
+	Shell() *Check
+}
+
+func (c *Check) Shell() *Check {
+	return c
+}
+
+type GoCheck struct {
+	Check
+}
+
+func NewGoCheck(name string) *GoCheck {
+	return &GoCheck{Check: *NewCheck(name, "")}
 }
 
 type Group struct {
 	Entry
-	Token string
-	Rows  Rows
+	Remote
+	Rows Rows
 }
 
-func NewGroup(name, command, token string) *Group {
-	return &Group{Entry: Entry{Name: name, Detail: command}, Token: token}
+func NewGroup(name, command string) *Group {
+	return &Group{Entry: Entry{Name: name, Detail: command}}
 }
 
 func (g *Group) Status() Status {
 	switch {
 	case g.broke() || g.Rows.Any(Failed):
 		return Failed
+	case g.stopped() || g.Rows.Any(Stopped):
+		return Stopped
 	case len(g.Rows) > 0 && g.Rows.All(Skipped):
 		return Skipped
 	default:

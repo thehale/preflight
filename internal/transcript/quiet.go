@@ -4,17 +4,17 @@
 package transcript
 
 import (
+	"fmt"
 	"io"
 
-	"github.com/thehale/preflight/internal/report"
 	"github.com/thehale/preflight/internal/terminal"
 )
 
-func Quiet(printed io.Reader, log io.Writer, depth int, display terminal.Display, note string) error {
+func Quiet(printed io.Reader, log io.Writer, display terminal.Display, notes io.Writer, note string) error {
 	if display.Live() {
-		return Spin(printed, log, depth, display)
+		return Spin(printed, log, display, func() string { return "" })
 	} else {
-		display.Print(report.Note(depth, note) + "\n")
+		_, _ = fmt.Fprintln(notes, note)
 		_, err := io.Copy(log, printed)
 		return err
 	}

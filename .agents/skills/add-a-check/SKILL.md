@@ -18,10 +18,10 @@ when it is something a person runs by hand.
 ## Steps
 
 1. Add the tool to `mise.toml`, where the commented example sits.
-2. Add a `check` line to each list in `bin/ci`: the gating command under the
-   `else` branch, and the fixing command under `--fix` if the tool can fix
-   what it finds. Name it `"Category: Action"`, matching the ones already
-   there.
+2. Add a `check` line to `bin/ci` with the gating command, and if the tool can
+   fix what it finds, the fixing command on a `--fix` line under it. Put it in
+   the group for its category, such as `Bash` or `Go`, or name it
+   `"Category: Action"` at the top level, matching the ones already there.
 3. Run `bin/ci` and read the summary.
 
 A one-line command can sit inline in `bin/ci`. Anything that needs a config

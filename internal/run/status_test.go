@@ -14,6 +14,7 @@ var (
 	failed  = &run.Check{Entry: run.Entry{Result: &run.Result{Code: 1}}}
 	running = &run.Check{}
 	skipped = &run.Skip{Entry: run.Entry{Result: &run.Result{}}}
+	stopped = &run.Check{Entry: run.Entry{Result: &run.Result{Code: 130, Stopped: true}}}
 )
 
 func TestStatus(t *testing.T) {
@@ -30,6 +31,9 @@ func TestStatus(t *testing.T) {
 		{"a group that only skipped", grouped(skipped, grouped(skipped)), run.Skipped},
 		{"a group that ran something", grouped(skipped, passed), run.Passed},
 		{"a group holding a failure", grouped(passed, grouped(failed)), run.Failed},
+		{"a check Ctrl-C stopped", stopped, run.Stopped},
+		{"a group holding a stopped check", grouped(passed, stopped), run.Stopped},
+		{"a group holding a failure beside a stopped check", grouped(failed, stopped), run.Failed},
 		{"a group whose script exited 9", &run.Group{Entry: run.Entry{Result: &run.Result{Code: 9}}}, run.Failed},
 	}
 

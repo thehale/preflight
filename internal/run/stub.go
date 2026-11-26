@@ -11,26 +11,18 @@ import (
 )
 
 type Stub struct {
-	ID    string
-	Run   Run
-	Group *Group
+	ID      string
+	Run     Run
+	Command string
 }
 
-func NewStub(session string, group *Group, columns int, color bool) Stub {
-	settings, _ := Of(session)
-	settings.Depth, settings.Started, settings.Columns, settings.Color = group.Depth, time.Now(), columns, color
-
-	return Stub{
-		ID:    strings.ToLower(rand.Text()),
-		Run:   settings,
-		Group: NewGroup(group.Name, group.Detail, group.Token),
-	}
+func NewStub(near Run, group *Group, columns int, color bool) Stub {
+	far := near
+	far.Title, far.Within, far.Started, far.Columns, far.Color = "", group.Path, time.Now(), columns, color
+	return Stub{ID: strings.ToLower(rand.Text()), Run: far, Command: group.Detail}
 }
 
-const StubGroup = "001-far"
-
-func (s Stub) Files() map[string]string {
-	run, _ := json.Marshal(s.Run)
-	group, _ := json.Marshal(s.Group.stored())
-	return map[string]string{settings: string(run), StubGroup + "/" + record: string(group)}
+func (s Stub) Settings() (string, string) {
+	encoded, _ := json.Marshal(s.Run)
+	return settings, string(encoded)
 }

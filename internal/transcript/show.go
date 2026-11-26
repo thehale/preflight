@@ -4,12 +4,12 @@
 package transcript
 
 import (
-	"fmt"
+	"io"
 	"os"
 )
 
-func Show(log string) error {
+func Show(log string, to io.Writer) error {
 	printed, err := os.ReadFile(log)
-	fmt.Print(string(printed))
+	_, _ = to.Write(printed)
 	return err
 }

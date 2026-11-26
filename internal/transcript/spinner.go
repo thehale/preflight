@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,8 +20,8 @@ var frames = []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
 
 const clearLine = "\r\033[K"
 
-func Spin(in io.Reader, log io.Writer, depth int, display terminal.Display) error {
-	spinner := &spinner{display: display, depth: depth}
+func Spin(in io.Reader, log io.Writer, display terminal.Display, status func() string) error {
+	spinner := &spinner{display: display, status: status}
 	stop := spinner.start()
 	_, err := io.Copy(io.MultiWriter(log, &spinner.tail), in)
 	stop()
@@ -28,8 +30,8 @@ func Spin(in io.Reader, log io.Writer, depth int, display terminal.Display) erro
 
 type spinner struct {
 	display terminal.Display
+	status  func() string
 	tail    tail
-	depth   int
 }
 
 func (s *spinner) start() func() {
@@ -59,8 +61,9 @@ func (s *spinner) draw(done chan struct{}) {
 }
 
 func (s *spinner) line(frame int) string {
-	shown := fmt.Sprintf("%c %s", frames[frame%len(frames)], s.tail.String())
-	return report.FittedNote(s.depth, s.display.Columns, shown)
+	parts := slices.DeleteFunc([]string{s.status(), s.tail.String()}, func(part string) bool { return part == "" })
+	shown := fmt.Sprintf("%c %s", frames[frame%len(frames)], strings.Join(parts, " · "))
+	return report.FittedNote(s.display.Columns, shown)
 }
 
 type tail struct {

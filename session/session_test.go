@@ -4,52 +4,53 @@
 package session_test
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/thehale/preflight/machine"
+	"github.com/thehale/preflight/internal/terminal"
 	"github.com/thehale/preflight/session"
 )
 
 func TestGoChecksNestUnderAGoGroup(t *testing.T) {
-	s := opened(t)
+	isolate(t)
 	code := 0
 
 	summary := printed(func() {
-		_ = s.GroupFunc("Go", func(group *session.Session) {
-			_ = group.CheckFunc("Vet", func(out io.Writer) int { _, _ = fmt.Fprintln(out, "vetted"); return 0 })
-			_ = group.Skip("Race", "Needs cgo.")
+		code = session.Run(nil, func(ci *session.Group) error {
+			ci.Group("Go", func(group *session.Group) error {
+				group.CheckFunc("Vet", func(_ io.Reader, out io.Writer) int { _, _ = fmt.Fprintln(out, "vetted"); return 0 })
+				group.Skip("Race", "Needs cgo.")
+				return nil
+			})
+			ci.CheckFunc("Fails", func(io.Reader, io.Writer) int { return 3 })
+			return nil
 		})
-		_ = s.CheckFunc("Fails", func(io.Writer) int { return 3 })
-		code = s.Finish(0)
 	})
 
-	expect(t, summary, "PASS 0 Go ", "PASS 0   Vet ", "SKIP -   Race Needs cgo. (-)", "FAIL 3 Fails ")
+	expect(t, summary, "==> Go: Vet", "vetted", "PASS 0 Go ", "PASS 0   Vet ", "SKIP -   Race Needs cgo. (-)", "FAIL 3 Fails ")
 	if code != 1 {
-		t.Errorf("Finish = %d, want 1", code)
+		t.Errorf("Run = %d, want 1", code)
 	}
 }
 
-func opened(t *testing.T) *session.Session {
+func isolate(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
-	s, err := session.Open(nil, session.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
+	t.Setenv("PREFLIGHT_GROUP", "")
 }
-
-var colors = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
 func printed(during func()) string {
 	reader, writer, _ := os.Pipe()
+	stdout := make(chan []byte)
+	go func() {
+		read, _ := io.ReadAll(reader)
+		stdout <- read
+	}()
 	redirect(writer, during)
-	out, _ := io.ReadAll(reader)
-	return colors.ReplaceAllString(string(out), "")
+	return terminal.Plain(string(<-stdout))
 }
 
 func redirect(writer *os.File, during func()) {
@@ -68,48 +69,68 @@ func expect(t *testing.T, summary string, lines ...string) {
 	}
 }
 
-func TestOnTheLocalMachineIsTheSameSession(t *testing.T) {
-	s := opened(t)
-
-	if s.On(machine.Local()) != s {
-		t.Error("On(machine.Local()) made a second session, want the same one")
-	}
-}
-
-func TestACheckOpenedByHandRecordsWhatItWatched(t *testing.T) {
-	s := opened(t)
+func TestAShellCheckRunsWithTheFixCommandUnderFix(t *testing.T) {
+	isolate(t)
 
 	summary := printed(func() {
-		lint := s.NewCheck("Lint", "shellcheck bin/ci")
-		_ = lint.Begin()
-		_ = lint.Watch(strings.NewReader("clean\n"))
-		_ = lint.End(4)
-		s.Finish(0)
+		session.Run([]string{"--fix"}, func(ci *session.Group) error {
+			ci.Check("Format", "echo checking", session.Fix("echo fixing"))
+			ci.Check("Lint", "echo linting")
+			return nil
+		})
 	})
 
-	expect(t, summary, "clean\n", "FAIL 4 Lint shellcheck bin/ci ")
-}
-
-func TestBeginRefusesARowThatHasBegun(t *testing.T) {
-	s := opened(t)
-	lint := s.NewCheck("Lint", "shellcheck bin/ci")
-
-	_ = lint.Begin()
-	_ = lint.End(0)
-	err := lint.Begin()
-
-	if err == nil {
-		t.Error("Begin on a row that has begun = nil, want an error")
+	expect(t, summary, "fixing", "PASS 0 Format echo fixing ")
+	if strings.Contains(summary, "Lint") || strings.Contains(summary, "checking") {
+		t.Errorf("a fix run ran a check, or one without a fix:\n%s", summary)
 	}
 }
 
-func TestBeginRefusesTheActiveRow(t *testing.T) {
-	s := opened(t)
+func TestAGoCheckRunsItsFixCommandUnderFix(t *testing.T) {
+	isolate(t)
 
-	_ = s.NewCheck("Lint", "shellcheck bin/ci").Begin()
-	err := s.ActiveRow().Begin()
+	summary := printed(func() {
+		session.Run([]string{"--fix"}, func(ci *session.Group) error {
+			ci.CheckFunc("Format", func(_ io.Reader, out io.Writer) int { _, _ = fmt.Fprintln(out, "checking"); return 1 }, session.Fix("echo fixing"))
+			return nil
+		})
+	})
 
-	if err == nil {
-		t.Error("Begin on the active row = nil, want an error")
+	expect(t, summary, "fixing", "PASS 0 Format echo fixing ")
+	if strings.Contains(summary, "checking") {
+		t.Errorf("a fix run called the Go check:\n%s", summary)
+	}
+}
+
+func TestAGoCheckFixerRunsWithTheEnvironmentAndPipefail(t *testing.T) {
+	isolate(t)
+	t.Setenv("FOO", "bar")
+	code := 0
+
+	summary := printed(func() {
+		code = session.Run([]string{"--fix"}, func(ci *session.Group) error {
+			ci.CheckFunc("Format", func(io.Reader, io.Writer) int { return 0 }, session.Fix(`echo "FOO=${FOO-unset}"; false | true`))
+			return nil
+		})
+	})
+
+	if code != 1 || !strings.Contains(summary, "FOO=bar") || !strings.Contains(summary, "FAIL 1 Format") {
+		t.Errorf("Run = %d with:\n%s\nwant the fixer to see FOO and fail its pipeline", code, summary)
+	}
+}
+
+func TestAnErrorFromTheBodyFailsTheRunBeforeAnyCheck(t *testing.T) {
+	isolate(t)
+	code := 0
+
+	summary := printed(func() {
+		code = session.Run(nil, func(ci *session.Group) error {
+			ci.Check("Never", "echo ran")
+			return errors.New("broken")
+		})
+	})
+
+	if code != 1 || strings.Contains(summary, "ran") {
+		t.Errorf("Run = %d with:\n%s\nwant 1 and no check run", code, summary)
 	}
 }

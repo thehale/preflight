@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -14,17 +15,17 @@ import (
 	"github.com/thehale/preflight/internal/process"
 )
 
-func (c Checkout) hold(stop *process.Stop) (func(), error) {
+func (c Checkout) hold(notes io.Writer, stop *process.Stop) (func(), error) {
 	file, err := lockFile(c.Key())
 	if err == nil {
-		return func() { _ = file.Close() }, lock(file, c.waiting, stop)
+		return func() { _ = file.Close() }, lock(file, func() { c.waiting(notes) }, stop)
 	} else {
 		return func() {}, err
 	}
 }
 
-func (c Checkout) waiting() {
-	fmt.Fprintln(os.Stderr, "Waiting for another run to finish with", c.URL())
+func (c Checkout) waiting(notes io.Writer) {
+	_, _ = fmt.Fprintln(notes, "Waiting for another run to finish with", c.URL())
 }
 
 func lockFile(key string) (*os.File, error) {

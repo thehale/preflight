@@ -13,11 +13,13 @@ func TestNamed(t *testing.T) {
 	t.Setenv("PREFLIGHT_REMOTE", "1")
 	t.Setenv("PREFLIGHT_REMOTE_MACOS", "you@mac:template-dev")
 	t.Setenv("PREFLIGHT_REMOTE_WINDOWS", "  ")
+	t.Setenv("PREFLIGHT_REMOTE_MY_MAC", "you@mac:mine")
 
 	cases := []struct{ named, want string }{
 		{"macos", "you@mac:template-dev"},
 		{"windows", ""},
 		{"ios", ""},
+		{"my-mac", "you@mac:mine"},
 		{"you@mac:elsewhere", "you@mac:elsewhere"},
 		{"ssh://you@mac/elsewhere", "ssh://you@mac/elsewhere"},
 		{"localhost:/tmp/far", "localhost:/tmp/far"},
@@ -27,12 +29,6 @@ func TestNamed(t *testing.T) {
 		if got := machine.Named(c.named, "").Destination(); got != c.want {
 			t.Errorf("Named(%q) is at %q, want %q", c.named, got, c.want)
 		}
-	}
-}
-
-func TestVariableNamesTheMachineInCapitals(t *testing.T) {
-	if got := machine.Variable("my-mac"); got != "PREFLIGHT_REMOTE_MY_MAC" {
-		t.Errorf("Variable = %q", got)
 	}
 }
 

@@ -13,19 +13,31 @@ isolate() {
 	export TMPDIR="$BATS_TEST_TMPDIR" TMP="$BATS_TEST_TMPDIR" TEMP="$BATS_TEST_TMPDIR"
 }
 
-plain() {
-	cat >"$1" <<-'SCRIPT'
-		#!/usr/bin/env bash
-		set -euo pipefail
-		PREFLIGHT_SESSION="$(preflight start "$@")"
-		export PREFLIGHT_SESSION
-		trap 'preflight finish "$?"; exit "$?"' EXIT
-	SCRIPT
-	printf '%s\n' "$2" >>"$1"
+write() {
+	printf '#!/usr/bin/env preflight\n%s\n' "$2" >"$1"
 	chmod +x "$1"
 }
 
 # shellcheck disable=SC2001,SC2154
 uncoloured() {
-	sed 's/\x1b\[[0-9;]*m//g' <<<"$output"
+	sed 's/\x1b\[[0-9;]*m//g' <<<"${1-$output}"
+}
+
+interruptible() {
+	if [[ "$(uname)" == MINGW* ]]; then
+		skip "Git Bash's kill cannot interrupt a native program, and a console's Ctrl-C cannot reach one over ssh."
+	fi
+}
+
+# shellcheck disable=SC2034
+interrupt() {
+	local signal="$1"
+	shift
+	set -m
+	"$@" >out 2>&1 &
+	local running=$!
+	sleep 1
+	kill "-$signal" -- "-$running"
+	code=0
+	wait "$running" || code=$?
 }

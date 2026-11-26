@@ -9,4 +9,5 @@ const (
 	Passed  Status = "PASS"
 	Failed  Status = "FAIL"
 	Skipped Status = "SKIP"
+	Stopped Status = "STOP"
 )

@@ -18,7 +18,7 @@ import (
 type Setup struct {
 	Command string
 	Log     func() (*os.File, error)
-	Depth   int
+	Notes   io.Writer
 	terminal.Display
 }
 
@@ -33,28 +33,32 @@ func (s Setup) run(far Checkout, stop *process.Stop) error {
 func (s Setup) record(setup *exec.Cmd, stop *process.Stop) error {
 	log, err := s.Log()
 	if err == nil {
-		err = failure(s.watch(setup, log, stop), log.Name())
+		err = s.failure(s.watch(setup, log, stop), log.Name())
 		return errors.Join(err, log.Close())
 	} else {
 		return err
 	}
 }
 
-func failure(code int, log string) error {
+func (s Setup) failure(code int, log string) error {
 	if code == 0 {
 		return nil
 	} else {
-		process.Complain(transcript.Show(log))
-		return fmt.Errorf("the remote setup exited %d", code)
+		return setupFailure{code: code, log: log}
 	}
 }
 
-func (s Setup) watch(setup *exec.Cmd, log io.Writer, stop *process.Stop) int {
-	reader, writer, _ := os.Pipe()
-	setup.Stdout, setup.Stderr = writer, writer
-	startErr := stop.Start(setup)
-	_ = writer.Close()
+type setupFailure struct {
+	code int
+	log  string
+}
 
-	process.Complain(transcript.Quiet(reader, log, s.Depth, s.Display, "Setting up with "+s.Command))
+func (f setupFailure) Error() string {
+	return fmt.Sprintf("the remote setup exited %d", f.code)
+}
+
+func (s Setup) watch(setup *exec.Cmd, log io.Writer, stop *process.Stop) int {
+	reader, startErr := stop.StartPiped(setup)
+	process.Complain(transcript.Quiet(reader, log, s.Display, s.Notes, "Setting up with "+s.Command))
 	return process.Wait(setup, startErr)
 }

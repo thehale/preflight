@@ -19,20 +19,24 @@ type mode struct {
 
 var (
 	detached = mode{options: []string{"-n"}}
-	piped    = mode{input: true}
 	relayed  = mode{options: []string{"-t", "-o", "LogLevel=ERROR"}, input: true}
 )
 
 func (c Checkout) ssh(script string, how mode) *exec.Cmd {
-	chosen := how.options
-	if c.Port != "" {
-		chosen = append(slices.Clone(chosen), "-p", c.Port)
-	}
-	shell := exec.Command("ssh", append(chosen, "--", c.Host, script)...)
+	options := slices.Concat(how.options, c.port(), c.timeouts())
+	shell := exec.Command("ssh", append(options, "--", c.Host, script)...)
 	if how.input {
 		shell.Stdin = os.Stdin
 	}
 	return shell
+}
+
+func (c Checkout) port() []string {
+	if c.Port == "" {
+		return nil
+	} else {
+		return []string{"-p", c.Port}
+	}
 }
 
 func execute(command *exec.Cmd, stop *process.Stop) error {

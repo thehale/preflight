@@ -10,9 +10,17 @@ import (
 
 const examples = `
 examples:
-  eval "$(preflight init -- "$@")"            # in a bash script, before its checks
-  preflight check "Go: Test" "go test ./..."  # a check run in a fresh bash
-  preflight remote macos -- bin/macos/ci      # a command run on a far machine
+  preflight check "Test" "bin/test"  # one check, run at once
+  preflight remote mac -- bin/test  # a command, run on a far machine
+
+  #!/usr/bin/env preflight
+  check "Lint" "bin/lint"
+  check "Format" "bin/format --check" --fix "bin/format"
+
+  group "Test" <<'TEST'
+      check "Unit" "bin/test unit"
+      check "Integration" "bin/test integration"
+  TEST
 
 Run preflight help COMMAND for one command's usage.
 Docs: https://github.com/thehale/preflight#readme
