@@ -5,10 +5,12 @@ SPDX-License-Identifier: MPL-2.0
 
 <div align="center">
 
-
 # preflight
 
-<img src="./docs/preflight-logo.svg" width="128" alt="The logo of the preflight project -- a depiction of a plane taking off, with the body of the plane shaped like a checkmark.">
+<img
+  src="./docs/preflight-logo.svg"
+  width="128"
+  alt="preflight logo: a plane taking off, its body shaped like a checkmark">
 
 Powerful local CI for Windows, MacOS, and Linux.
 
