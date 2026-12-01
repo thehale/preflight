@@ -29,8 +29,7 @@ Powerful local CI for Windows, MacOS, and Linux.
 ## Quickstart
 
 ```bash
-#!/usr/bin/env bash
-[[ -n "${PREFLIGHT_RUN:-}" ]] || exec preflight run "$0" "$@"
+#!/usr/bin/env preflight
 
 check "Lint" "bin/lint"
 check "Format" "bin/format --check" --fix "bin/format"
