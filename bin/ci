@@ -85,7 +85,9 @@ if bin/affects go go-test go-cli-test; then
 		skip "Remote: Localhost" "Needs sshd, which stands in for a second machine."
 	fi
 
-	if [[ -n "${PREFLIGHT_REMOTE_MACOS:-}" ]]; then
+	if [[ "${PREFLIGHT_REMOTE:-}" == 0 ]]; then
+		skip "macOS" "PREFLIGHT_REMOTE=0 keeps every check on this machine."
+	elif [[ -n "${PREFLIGHT_REMOTE_MACOS:-}" ]]; then
 		mac() { check "$@" --remote macos --remote-setup bin/setup; }
 		group "macOS" <<-'MACOS'
 			mac "Go: Test" "bin/check/gotest $(bin/check/gopackages)"
@@ -95,7 +97,9 @@ if bin/affects go go-test go-cli-test; then
 		skip "macOS" "Set PREFLIGHT_REMOTE_MACOS in mise.local.toml to a Mac's user@host:checkout."
 	fi
 
-	if [[ -n "${PREFLIGHT_REMOTE_WINDOWS:-}" ]]; then
+	if [[ "${PREFLIGHT_REMOTE:-}" == 0 ]]; then
+		skip "Windows" "PREFLIGHT_REMOTE=0 keeps every check on this machine."
+	elif [[ -n "${PREFLIGHT_REMOTE_WINDOWS:-}" ]]; then
 		windows() { check "$@" --remote windows --remote-setup bin/setup; }
 		group "Windows" <<-'WINDOWS'
 			windows "Go: Test" "bin/check/gotest $(bin/check/gopackages)"
