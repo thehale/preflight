@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Joseph Hale
+# SPDX-License-Identifier: MPL-2.0
+
+# Usage: bin/affects SCOPE...
+
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+main() {
+	if [[ -n "${CI_CHANGED_FILES:-}" ]]; then
+		bin/scopes <"$CI_CHANGED_FILES" | grep -xF -f <(printf '%s\n' "$@") >/dev/null
+	fi
+}
+
+main "$@"

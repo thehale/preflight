@@ -9,7 +9,39 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 # shellcheck source=bin/lib/tools
 source bin/lib/tools
 
-trap 'kill 0' INT
-for directory in "${@:-cmd/preflight/.tests}"; do
-	printf '%s\n' "$directory"/*.bats
-done | BATS_TEST_TIMEOUT=30 xargs -P 8 -n 1 bats
+main() {
+	local suites matches
+	suites="$(list_suites "$@")"
+	matches="$(select_affected <<<"$suites")"
+
+	trap 'kill 0' INT
+	BATS_TEST_TIMEOUT=30 xargs -P 8 -n 1 bats <<<"${matches:-$suites}"
+}
+
+list_suites() {
+	local directory
+	for directory in "${@:-cmd/preflight/.tests}"; do
+		printf '%s\n' "$directory"/*.bats
+	done
+}
+
+select_affected() {
+	if [[ -n "${CI_CHANGED_FILES:-}" ]]; then
+		local suite
+		while IFS= read -r suite; do
+			if is_affected "$suite" "$(subject "$suite")"; then
+				echo "$suite"
+			fi
+		done
+	fi
+}
+
+is_affected() {
+	[[ ! -f "$2" ]] || grep -qxF -e "$1" -e "$2" "$CI_CHANGED_FILES"
+}
+
+subject() {
+	echo "$(dirname "$(dirname "$1")")/$(basename "$1" .bats)"
+}
+
+main "$@"

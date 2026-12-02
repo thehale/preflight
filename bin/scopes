@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Joseph Hale
+# SPDX-License-Identifier: MPL-2.0
+
+# Usage: bin/scopes <PATHS
+
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+RULES='
+bin/ci                          all
+bin/narrow                      all
+bin/scopes                      all
+bin/affects                     all
+bin/check/changed               all
+bin/lib/*                       all
+bin/setup                       all
+mise.*                          all
+bin/*.tests/*                   bash
+*.go                            go
+go.mod                          go dependencies
+go.sum                          go dependencies
+internal/collect/prelude.bash   go
+cmd/preflight/.tests/*          go
+bin/check/goformat              go-format
+bin/check/godiagnostics         go-diagnostics
+bin/check/gotest                go-test
+bin/check/gopackages            go
+bin/check/batstest              go-cli-test
+.goreleaser.yaml                go-build
+.github/*                       actions yaml
+bin/check/yamlformat            yaml
+*.md                            markdown
+bin/check/markdownlint          markdown
+'
+
+main() {
+	local bash path
+	bash="$(filelike bash)"
+
+	while IFS= read -r path; do
+		scope "$path" "$bash"
+	done | tr -s ' ' '\n' | sort -u
+}
+
+scope() {
+	local scopes
+	scopes="$(match "$1")"
+
+	if grep -qxF "$1" <<<"$2"; then
+		scopes+=" bash"
+	fi
+
+	echo "${scopes:-all}"
+}
+
+match() {
+	local pattern scopes
+	while read -r pattern scopes; do
+		# shellcheck disable=SC2254 # the pattern is a glob
+		case "$1" in
+		$pattern) echo "$scopes" ;;
+		esac
+	done <<<"$RULES"
+}
+
+main "$@"

@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Joseph Hale
+# SPDX-License-Identifier: MPL-2.0
+
+# Usage: bin/narrow COMMAND [ARG...] [--diff[=branch|working|COMMIT]]
+
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+DIFF=""
+COMMAND=()
+CHANGES=""
+
+main() {
+	read_args "$@"
+
+	if [[ -z "$DIFF" ]]; then
+		run_command
+	else
+		check_args
+		run_narrowed
+	fi
+}
+
+read_args() {
+	local arg
+	for arg in "$@"; do
+		case "$arg" in
+		--diff) DIFF=branch ;;
+		--diff=*) DIFF="${arg#--diff=}" ;;
+		*) COMMAND+=("$arg") ;;
+		esac
+	done
+}
+
+run_command() {
+	(
+		unset "${!GIT_@}"
+		exec "${COMMAND[@]}"
+	)
+}
+
+check_args() {
+	case "$DIFF" in
+	working) ;;
+	branch) refuse_without_default_branch ;;
+	*) refuse_unless_commit ;;
+	esac
+}
+
+refuse_without_default_branch() {
+	if ! git rev-parse -q --verify "$(find_default_branch)^{commit}" >/dev/null; then
+		refuse "--diff found no default branch to compare with. Name one, as in --diff=main."
+	fi
+}
+
+find_default_branch() {
+	local remote
+	remote="$(git symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/main)"
+
+	if git rev-parse -q --verify "refs/heads/${remote#origin/}" >/dev/null; then
+		echo "${remote#origin/}"
+	else
+		echo "$remote"
+	fi
+}
+
+refuse() {
+	echo "bin/narrow: $1" >&2
+	exit 2
+}
+
+refuse_unless_commit() {
+	if ! git rev-parse -q --verify "$DIFF^{commit}" >/dev/null; then
+		refuse "--diff=$DIFF names no commit. Use branch, working, or a commit such as main or HEAD~3."
+	fi
+}
+
+run_narrowed() {
+	trap cleanup EXIT
+	exit_on_signals
+	record_changes
+	run_command
+}
+
+exit_on_signals() {
+	trap 'exit 129' HUP
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+}
+
+record_changes() {
+	CHANGES="$(mktemp)"
+	list_changes >"$CHANGES"
+	scope_to_changes
+}
+
+list_changes() {
+	local base
+	base="$(find_base)"
+	git diff --name-only --no-renames "$base"
+	git ls-files --others --exclude-standard
+}
+
+find_base() {
+	case "$DIFF" in
+	working) echo HEAD ;;
+	branch) git merge-base HEAD "$(find_default_branch)" ;;
+	*) git merge-base HEAD "$DIFF" ;;
+	esac
+}
+
+scope_to_changes() {
+	if grep -qx all <<<"$(bin/scopes <"$CHANGES")"; then
+		echo "Running every check, since the diff changes a file any of them could depend on." >&2
+	else
+		export CI_CHANGED_FILES="$CHANGES"
+	fi
+}
+
+cleanup() {
+	rm -f "$CHANGES"
+}
+
+main "$@"

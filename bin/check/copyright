@@ -6,8 +6,32 @@
 
 set -euo pipefail
 
-exec lawyer check \
-	--copyright-owner "Joseph Hale" \
-	--license MPL-2.0 \
-	--exclude "**/vendor/**" \
-	"$@"
+OPTIONS=(
+	--copyright-owner "Joseph Hale"
+	--license MPL-2.0
+	--exclude "**/vendor/**"
+)
+
+main() {
+	local files
+	files="$(list_present)"
+
+	if [[ -n "$files" ]]; then
+		exec lawyer check "${OPTIONS[@]}" "$@" - <<<"$files"
+	else
+		exec lawyer check "${OPTIONS[@]}" "$@"
+	fi
+}
+
+list_present() {
+	if [[ -n "${CI_CHANGED_FILES:-}" ]]; then
+		local file
+		while IFS= read -r file; do
+			if [[ -f "$file" ]]; then
+				echo "$file"
+			fi
+		done <"$CI_CHANGED_FILES"
+	fi
+}
+
+main "$@"

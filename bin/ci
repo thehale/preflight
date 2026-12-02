@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Joseph Hale
 # SPDX-License-Identifier: MPL-2.0
 
-# Usage: bin/ci [--fix] [--verbose] [--skips-are-failures]
+# Usage: bin/ci [--diff[=branch|working|COMMIT]] [--fix] [--verbose] [--skips-are-failures]
 
 set -euo pipefail
 
@@ -11,65 +11,97 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source bin/lib/tools
 
 # shellcheck source=bin/lib/dogfood
-[[ -n "${PREFLIGHT_RUN:-}" ]] || { source bin/lib/dogfood && exec preflight run bin/ci "$@"; }
+[[ -n "${PREFLIGHT_RUN:-}" ]] || { source bin/lib/dogfood && exec bin/narrow preflight run bin/ci "$@"; }
 
-group "Bash" <<'BASH'
-	check "Shebang" "filelike bash | bin/check/shebang '#!/usr/bin/env bash'" \
-		--fix "filelike bash | bin/check/shebang --fix '#!/usr/bin/env bash'"
-	check "Lint" "filelike bash | xargs shellcheck --external-sources"
-	check "Format" "filelike bash | xargs shfmt --diff" \
-		--fix "filelike bash | xargs shfmt --write"
-	check "Order" "filelike bash | bashorder check" \
-		--fix "filelike bash | bashorder check --fix"
-	check "Portability" "filelike bash bats | bin/check/portable"
-	check "Test" "bin/check/batstest bin/.tests bin/*/.tests"
-BASH
+if bin/affects bash; then
+	group "Bash" <<-'BASH'
+		check "Shebang" "bin/check/changed bash | bin/check/shebang '#!/usr/bin/env bash'" \
+			--fix "bin/check/changed bash | bin/check/shebang --fix '#!/usr/bin/env bash'"
+		check "Lint" "bin/check/changed bash | xargs shellcheck --external-sources"
+		check "Format" "bin/check/changed bash | xargs shfmt --diff" \
+			--fix "bin/check/changed bash | xargs shfmt --write"
+		check "Order" "bin/check/changed bash | bashorder check" \
+			--fix "bin/check/changed bash | bashorder check --fix"
+		check "Portability" "bin/check/changed bash bats | bin/check/portable"
+		check "Test" "bin/check/batstest bin/.tests bin/*/.tests"
+	BASH
+fi
 
-check "Actions: Lint" "actionlint"
-check "Actions: Audit" "zizmor --quiet .github"
-check "YAML: Format" "bin/check/yamlformat" \
-	--fix "bin/check/yamlformat --fix"
-check "Markdown: Lint" "bin/check/markdownlint" \
-	--fix "bin/check/markdownlint --fix"
+if bin/affects actions; then
+	check "Actions: Lint" "actionlint"
+	check "Actions: Audit" "zizmor --quiet .github"
+fi
+
+if bin/affects yaml; then
+	check "YAML: Format" "bin/check/yamlformat" \
+		--fix "bin/check/yamlformat --fix"
+fi
+
+if bin/affects markdown; then
+	check "Markdown: Lint" "bin/check/markdownlint" \
+		--fix "bin/check/markdownlint --fix"
+fi
+
 check "License" "bin/check/copyright" \
 	--fix "bin/check/copyright --fix"
 check "Secrets" "bin/check/secrets"
-check "Dependencies" "osv-scanner scan source --recursive --allow-no-lockfiles ."
 
-group "Go" <<'GO'
-	check "Format" "bin/check/goformat" \
-		--fix "bin/check/goformat --fix"
-	check "Vet" "go vet ./..."
-	check "Diagnostics" "bin/check/godiagnostics"
-	check "Lint" "golangci-lint run" \
-		--fix "golangci-lint run --fix"
-	check "Test" "bin/check/gotest"
-	check "CLI: Test" "bin/check/batstest"
-	check "Build" "goreleaser build --snapshot --clean"
-GO
-
-if command -v sshd >/dev/null || [[ -x /usr/sbin/sshd ]]; then
-	check "Remote: Localhost" "bin/check/batstest cmd/preflight/.tests/remote"
-else
-	skip "Remote: Localhost" "Needs sshd, which stands in for a second machine."
+if bin/affects dependencies; then
+	check "Dependencies" "osv-scanner scan source --recursive --allow-no-lockfiles ."
 fi
 
-if [[ -n "${PREFLIGHT_REMOTE_MACOS:-}" ]]; then
-	mac() { check "$@" --remote macos --remote-setup bin/setup; }
-	group "macOS" <<-'MACOS'
-		mac "Go: Test" "bin/check/gotest"
-		mac "CLI: Bash 3.2: Test" "PATH=/bin:\$PATH bin/check/batstest"
-	MACOS
-else
-	skip "macOS" "Set PREFLIGHT_REMOTE_MACOS in mise.local.toml to a Mac's user@host:checkout."
+if bin/affects go go-format go-diagnostics go-test go-cli-test go-build; then
+	group "Go" <<-'GO'
+		if bin/affects go go-format; then
+			check "Format" "bin/check/goformat" \
+				--fix "bin/check/goformat --fix"
+		fi
+		if bin/affects go; then
+			check "Vet" "go vet \$(bin/check/gopackages)"
+		fi
+		if bin/affects go go-diagnostics; then
+			check "Diagnostics" "bin/check/godiagnostics"
+		fi
+		if bin/affects go; then
+			check "Lint" "golangci-lint run \$(bin/check/gopackages)" \
+				--fix "golangci-lint run --fix \$(bin/check/gopackages)"
+		fi
+		if bin/affects go go-test; then
+			check "Test" "bin/check/gotest \$(bin/check/gopackages)"
+		fi
+		if bin/affects go go-cli-test; then
+			check "CLI: Test" "bin/check/batstest"
+		fi
+		if bin/affects go go-build; then
+			check "Build" "goreleaser build --snapshot --clean"
+		fi
+	GO
 fi
 
-if [[ -n "${PREFLIGHT_REMOTE_WINDOWS:-}" ]]; then
-	windows() { check "$@" --remote windows --remote-setup bin/setup; }
-	group "Windows" <<-'WINDOWS'
-		windows "Go: Test" "bin/check/gotest"
-		windows "CLI: Test" "bin/check/batstest"
-	WINDOWS
-else
-	skip "Windows" "Set PREFLIGHT_REMOTE_WINDOWS in mise.local.toml to a Windows machine's user@host:checkout."
+if bin/affects go go-test go-cli-test; then
+	if command -v sshd >/dev/null || [[ -x /usr/sbin/sshd ]]; then
+		check "Remote: Localhost" "bin/check/batstest cmd/preflight/.tests/remote"
+	else
+		skip "Remote: Localhost" "Needs sshd, which stands in for a second machine."
+	fi
+
+	if [[ -n "${PREFLIGHT_REMOTE_MACOS:-}" ]]; then
+		mac() { check "$@" --remote macos --remote-setup bin/setup; }
+		group "macOS" <<-'MACOS'
+			mac "Go: Test" "bin/check/gotest $(bin/check/gopackages)"
+			mac "CLI: Bash 3.2: Test" "PATH=/bin:\$PATH bin/check/batstest"
+		MACOS
+	else
+		skip "macOS" "Set PREFLIGHT_REMOTE_MACOS in mise.local.toml to a Mac's user@host:checkout."
+	fi
+
+	if [[ -n "${PREFLIGHT_REMOTE_WINDOWS:-}" ]]; then
+		windows() { check "$@" --remote windows --remote-setup bin/setup; }
+		group "Windows" <<-'WINDOWS'
+			windows "Go: Test" "bin/check/gotest $(bin/check/gopackages)"
+			windows "CLI: Test" "bin/check/batstest"
+		WINDOWS
+	else
+		skip "Windows" "Set PREFLIGHT_REMOTE_WINDOWS in mise.local.toml to a Windows machine's user@host:checkout."
+	fi
 fi

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Joseph Hale
+# SPDX-License-Identifier: MPL-2.0
+
+# Usage: bin/check/gopackages
+
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+# shellcheck source=bin/lib/tools
+source bin/lib/tools
+
+# shellcheck disable=SC2016 # the program is awk's
+IMPORTERS='
+BEGIN { FS = "\t" }
+
+FNR == NR {
+	for (path = module "/" $0; sub(/\/[^\/]*$/, "", path) && length(path) >= length(module);)
+		changed[path] = 1
+	next
+}
+
+{
+	sub(/ \[.*\]$/, "", $2)
+	hit = $2 in changed
+	for (i = split($3, deps, " "); i > 0 && !hit; i--)
+		hit = deps[i] in changed
+	if (hit)
+		print "./" substr($1, length(root) + 2)
+}
+'
+
+main() {
+	local packages=""
+
+	if [[ -n "${CI_CHANGED_FILES:-}" ]] && ! grep -qxE 'go\.(mod|sum)' "$CI_CHANGED_FILES"; then
+		packages="$(find_importers)"
+	fi
+
+	echo "${packages:-./...}"
+}
+
+find_importers() {
+	go list -e -test -f '{{.Dir}}{{"\t"}}{{.ImportPath}}{{"\t"}}{{join .Deps " "}}' ./... |
+		awk -v module="$(go list -m)" -v root="$PWD" "$IMPORTERS" "$CI_CHANGED_FILES" - |
+		sort -u |
+		paste -s -d ' ' -
+}
+
+main "$@"

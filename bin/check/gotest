@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Joseph Hale
 # SPDX-License-Identifier: MPL-2.0
 
-# Usage: bin/check/gotest
+# Usage: bin/check/gotest [PACKAGE...]
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -10,7 +10,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 source bin/lib/tools
 
 if [[ "$(go env CGO_ENABLED)" == 1 ]]; then
-	GORACE="atexit_sleep_ms=0 ${GORACE:-}" go test -race -cover ./...
+	GORACE="atexit_sleep_ms=0 ${GORACE:-}" go test -race -cover "${@:-./...}"
 else
-	go test -cover ./...
+	go test -cover "${@:-./...}"
 fi

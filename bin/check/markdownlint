@@ -33,7 +33,7 @@ write_config() {
 }
 
 lint() {
-	filelike markdown |
+	bin/check/changed markdown |
 		xargs -r \
 			markdownlint-cli2 --config "$CONFIG_DIR/.markdownlint.yaml" "$@"
 }

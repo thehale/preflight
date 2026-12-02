@@ -8,7 +8,7 @@ set -euo pipefail
 
 main() {
 	local diagnostics
-	diagnostics="$(filelike go | xargs -r gopls check)"
+	diagnostics="$(bin/check/changed go | xargs -r gopls check)"
 
 	if [[ -n "$diagnostics" ]]; then
 		refuse "$diagnostics"
