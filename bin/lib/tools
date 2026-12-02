@@ -9,6 +9,8 @@
 # already activated mise, which rules out cron, CI, and anyone who just
 # cloned the repo.
 
+PATH="$PATH:$HOME/.local/bin"
+
 if command -v mise >/dev/null 2>&1; then
 	if ! tools="$(mise env -s bash)"; then
 		echo "Every check below would run without the tools mise installs. Fix the above, or run bin/setup." >&2

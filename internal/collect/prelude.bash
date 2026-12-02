@@ -10,7 +10,7 @@ declare +x PREFLIGHT_RUN=1
 check() { __preflight_declare check "$@"; }
 
 __preflight_declare() {
-	local __preflight_state="${PREFLIGHT_GROUP//\\//}/shell-state-$$-$RANDOM.bash"
+	local __preflight_state="${PREFLIGHT_GROUP//[\\]//}/shell-state-$$-$RANDOM.bash"
 	declare -F >"$__preflight_state"
 	__preflight_snapshot "$__preflight_state" 2>/dev/null || :
 	PREFLIGHT_STATE="$__preflight_state" preflight "$@"

@@ -2,21 +2,25 @@
 # Copyright (c) 2026 Joseph Hale
 # SPDX-License-Identifier: MPL-2.0
 
-setup() {
-	REPO="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-	PUBLISH="$REPO/bin/publish"
-
+setup_file() {
 	unset "${!GIT_@}"
 	unset CI
 	unset GITHUB_TOKEN
 
-	cd "${BATS_TEST_TMPDIR:?}"
+	cd "${BATS_FILE_TMPDIR:?}"
+	start_workstation
+	commit_release
+	share_release
+}
 
+start_workstation() {
 	git init --quiet --initial-branch main workstation
 	cd workstation
 	git config user.email "release@example.com"
 	git config user.name "Release"
+}
 
+commit_release() {
 	mkdir bin
 	passing_checks
 	stub_release_tools
@@ -25,10 +29,6 @@ setup() {
 	git add --all
 	git commit --quiet --message "Release"
 	git tag --annotate v1.0.0 --message "v1.0.0"
-
-	git init --quiet --bare --initial-branch main ../origin.git
-	git remote add origin ../origin.git
-	git --git-dir ../origin.git fetch --quiet "$PWD" 'refs/*:refs/*'
 }
 
 passing_checks() {
@@ -36,15 +36,10 @@ passing_checks() {
 	chmod +x bin/ci
 }
 
-matching_module() {
-	printf 'module %s\n\ngo 1.26.8\n' "../origin" >go.mod
-}
-
 stub_release_tools() {
-	mkdir --parents ../stubs
+	mkdir -p ../stubs
 	stub goreleaser 'echo "goreleaser $*"'
 	stub gh 'echo "gh $*"'
-	PATH="$(cd .. && pwd)/stubs:$PATH"
 }
 
 stub() {
@@ -52,8 +47,31 @@ stub() {
 	chmod +x "../stubs/$1"
 }
 
+matching_module() {
+	printf 'module %s\n\ngo 1.26.8\n' "../origin" >go.mod
+}
+
+share_release() {
+	git init --quiet --bare --initial-branch main ../origin.git
+	git remote add origin ../origin.git
+	git --git-dir ../origin.git fetch --quiet "$PWD" 'refs/*:refs/*'
+}
+
+setup() {
+	REPO="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+	PUBLISH="$REPO/bin/publish"
+
+	cp -R "$BATS_FILE_TMPDIR/." "${BATS_TEST_TMPDIR:?}"
+	cd "$BATS_TEST_TMPDIR/workstation"
+	PATH="$BATS_TEST_TMPDIR/stubs:$PATH"
+}
+
 origin_tags() {
 	git --git-dir ../origin.git tag --list
+}
+
+goreleaser_calls() {
+	grep "^goreleaser " <<<"$output" || true
 }
 
 @test "builds the binaries when asked to rehearse, uploading nothing" {
@@ -63,7 +81,7 @@ origin_tags() {
 
 	[ "$status" -eq 0 ]
 	[ "$(origin_tags)" = '' ]
-	[[ "$output" == *"goreleaser release --clean --skip=publish"* ]]
+	[ "$(goreleaser_calls)" = 'goreleaser release --clean --skip=publish' ]
 }
 
 @test "pushes the tag, then uploads the binaries" {
@@ -73,8 +91,7 @@ origin_tags() {
 
 	[ "$status" -eq 0 ]
 	[ "$(origin_tags)" = 'v1.0.0' ]
-	[[ "$output" == *"goreleaser release --clean"* ]]
-	[[ "$output" != *"--skip=publish"* ]]
+	[ "$(goreleaser_calls)" = 'goreleaser release --clean' ]
 }
 
 @test "refuses a workstation that cannot reach GitHub" {

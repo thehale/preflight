@@ -16,14 +16,8 @@ DRY_RUN="no"
 main() {
 	refuse_automation
 	confirm_arguments "$@"
-	confirm_checks
-	confirm_branch
-	confirm_clean_tree
-	confirm_release_tag
-	confirm_declared_module
-	confirm_pushed_branch
-	confirm_remote_tag
-	confirm_github_access
+	confirm_checkout
+	confirm_remotes
 	publish
 }
 
@@ -52,6 +46,14 @@ confirm_arguments() {
 		refuse "The only argument this takes is --dry-run. Usage: bin/publish [--dry-run]" \
 			"bin/publish --dry-run"
 	fi
+}
+
+confirm_checkout() {
+	confirm_checks
+	confirm_branch
+	confirm_clean_tree
+	confirm_release_tag
+	confirm_declared_module
 }
 
 confirm_checks() {
@@ -110,6 +112,12 @@ origin_path() {
 	url="${url%.git}"
 	url="${url#*://}"
 	echo "${url#*@}" | tr ':' '/'
+}
+
+confirm_remotes() {
+	confirm_pushed_branch
+	confirm_remote_tag
+	confirm_github_access
 }
 
 confirm_pushed_branch() {
