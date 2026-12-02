@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Joseph Hale
 # SPDX-License-Identifier: MPL-2.0
 
-# Usage: bin/ci [--diff[=branch|working|COMMIT]] [--fix] [--verbose] [--skips-are-failures]
+# Usage: bin/ci [--diff[=branch|staged|working|COMMIT]] [--fix] [--verbose] [--skips-are-failures]
 
 set -euo pipefail
 

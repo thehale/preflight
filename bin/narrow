@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Joseph Hale
 # SPDX-License-Identifier: MPL-2.0
 
-# Usage: bin/narrow COMMAND [ARG...] [--diff[=branch|working|COMMIT]]
+# Usage: bin/narrow COMMAND [ARG...] [--diff[=branch|staged|working|COMMIT]]
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -10,6 +10,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 DIFF=""
 COMMAND=()
 CHANGES=""
+STASH=""
 
 main() {
 	read_args "$@"
@@ -44,6 +45,10 @@ check_args() {
 	case "$DIFF" in
 	working) ;;
 	branch) refuse_without_default_branch ;;
+	staged)
+		refuse_fix
+		refuse_obstructed
+		;;
 	*) refuse_unless_commit ;;
 	esac
 }
@@ -70,9 +75,33 @@ refuse() {
 	exit 2
 }
 
+refuse_fix() {
+	if [[ " ${COMMAND[*]} " == *" --fix "* ]]; then
+		refuse "--fix can't fix files while --diff=staged has their unstaged work stashed. Use --diff=working --fix."
+	fi
+}
+
+refuse_obstructed() {
+	local paths
+	paths="$(list_obstructed)"
+
+	if [[ -n "$paths" ]]; then
+		refuse "--diff=staged would delete the ignored files at these paths, whose deletion is staged: $paths. Move them aside, or use --diff=working."
+	fi
+}
+
+list_obstructed() {
+	local path
+	git diff --cached --name-only --diff-filter=D | while IFS= read -r path; do
+		if [[ -e "$path" || -L "$path" ]] && git check-ignore -q "$path"; then
+			echo "$path"
+		fi
+	done
+}
+
 refuse_unless_commit() {
 	if ! git rev-parse -q --verify "$DIFF^{commit}" >/dev/null; then
-		refuse "--diff=$DIFF names no commit. Use branch, working, or a commit such as main or HEAD~3."
+		refuse "--diff=$DIFF names no commit. Use branch, staged, working, or a commit such as main or HEAD~3."
 	fi
 }
 
@@ -80,6 +109,7 @@ run_narrowed() {
 	trap cleanup EXIT
 	exit_on_signals
 	record_changes
+	stash_unstaged
 	run_command
 }
 
@@ -96,10 +126,14 @@ record_changes() {
 }
 
 list_changes() {
-	local base
-	base="$(find_base)"
-	git diff --name-only --no-renames "$base"
-	git ls-files --others --exclude-standard
+	if [[ "$DIFF" == staged ]]; then
+		git diff --cached --name-only --no-renames
+	else
+		local base
+		base="$(find_base)"
+		git diff --name-only --no-renames "$base"
+		git ls-files --others --exclude-standard
+	fi
 }
 
 find_base() {
@@ -118,8 +152,98 @@ scope_to_changes() {
 	fi
 }
 
+stash_unstaged() {
+	if [[ "$DIFF" == staged ]] && has_unstaged_work; then
+		trap '' HUP INT TERM
+		push_stash
+		exit_on_signals
+		refuse_unstashed
+		echo "Stashed unstaged and untracked work while the checks run." >&2
+	fi
+}
+
+has_unstaged_work() {
+	! git diff --quiet || [[ -n "$(git ls-files --others --exclude-standard)" ]]
+}
+
+push_stash() {
+	local before
+	before="$(git rev-parse -q --verify refs/stash || true)"
+	list_untracked_directories >"$CHANGES.directories"
+	git stash push -q --keep-index --include-untracked -m "bin/narrow --diff=staged" || true
+	STASH="$(git rev-parse -q --verify refs/stash || true)"
+
+	if [[ "$STASH" == "$before" ]]; then
+		STASH=""
+	fi
+}
+
+list_untracked_directories() {
+	local path
+	git ls-files -z --others --exclude-standard --directory | while IFS= read -r -d '' path; do
+		if [[ "$path" == */ ]]; then
+			find "$path" -type d -print0
+		fi
+	done
+}
+
+refuse_unstashed() {
+	if [[ -z "$STASH" ]]; then
+		echo "bin/narrow: git stash could not set the unstaged work aside, so --diff=staged can't check the staged changes alone. Use --diff=working." >&2
+		exit 1
+	fi
+}
+
 cleanup() {
-	rm -f "$CHANGES"
+	trap '' HUP INT TERM
+
+	if [[ -n "$STASH" ]]; then
+		unstash
+	fi
+
+	rm -f "$CHANGES" "$CHANGES.index" "$CHANGES.directories"
+}
+
+unstash() {
+	if ! { is_as_stashed && restore_tracked && restore_untracked && restore_directories && git stash drop -q; }; then
+		echo "bin/narrow: Left your unstaged and untracked work in stash $STASH, since the files changed while it was stashed. Check git status, then run git stash apply --index $STASH." >&2
+	fi
+}
+
+is_as_stashed() {
+	[[ "$(git rev-parse -q --verify refs/stash)" == "$STASH" ]] &&
+		[[ "$(git write-tree)" == "$(git rev-parse "$STASH^2^{tree}")" ]] &&
+		git diff --quiet &&
+		[[ -z "$(list_collisions)" ]]
+}
+
+list_collisions() {
+	if git rev-parse -q --verify "$STASH^3" >/dev/null; then
+		local path
+		git ls-tree -r -z --name-only "$STASH^3" | while IFS= read -r -d '' path; do
+			if [[ -e "$path" || -L "$path" ]]; then
+				echo "$path"
+			fi
+		done
+	fi
+}
+
+restore_tracked() {
+	git diff --quiet "$STASH^2" "$STASH" || git diff --binary "$STASH^2" "$STASH" | git apply
+}
+
+restore_untracked() {
+	if git rev-parse -q --verify "$STASH^3" >/dev/null; then
+		GIT_INDEX_FILE="$CHANGES.index" git read-tree "$STASH^3" &&
+			GIT_INDEX_FILE="$CHANGES.index" git checkout-index --all
+	fi
+}
+
+restore_directories() {
+	local path
+	while IFS= read -r -d '' path; do
+		mkdir -p "$path"
+	done <"$CHANGES.directories"
 }
 
 main "$@"
