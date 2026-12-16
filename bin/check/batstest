@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Joseph Hale
+# SPDX-License-Identifier: MPL-2.0
+
+# Usage: bin/check/batstest [DIRECTORY...]
+
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+# shellcheck source=bin/lib/tools
+source bin/lib/tools
+
+trap 'kill 0' INT
+for directory in "${@:-cmd/preflight/.tests}"; do
+	printf '%s\n' "$directory"/*.bats
+done | BATS_TEST_TIMEOUT=30 xargs -P 8 -n 1 bats

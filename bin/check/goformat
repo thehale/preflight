@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Joseph Hale
 # SPDX-License-Identifier: MPL-2.0
 
-# Usage: bin/goformat [--fix]
+# Usage: bin/check/goformat [--fix]
 
 set -euo pipefail
 

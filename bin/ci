@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Joseph Hale
 # SPDX-License-Identifier: MPL-2.0
 
-# Usage: bin/ci [--fix] [--skips-are-failures] [--verbose]
+# Usage: bin/ci [--fix] [--verbose] [--skips-are-failures]
 
 set -euo pipefail
 
@@ -14,43 +14,42 @@ source bin/lib/tools
 [[ -n "${PREFLIGHT_RUN:-}" ]] || { source bin/lib/dogfood && exec preflight run bin/ci "$@"; }
 
 group "Bash" <<'BASH'
-	check "Shebang" "filelike bash | bin/shebang '#!/usr/bin/env bash'" \
-		--fix "filelike bash | bin/shebang --fix '#!/usr/bin/env bash'"
-	check "Syntax" "filelike bash | xargs -n1 bash -n"
+	check "Shebang" "filelike bash | bashful shebang" \
+		--fix "filelike bash | bashful shebang --fix"
 	check "Lint" "filelike bash | xargs shellcheck --external-sources"
 	check "Format" "filelike bash | xargs shfmt --diff" \
 		--fix "filelike bash | xargs shfmt --write"
-	check "Order" "filelike bash | bashorder check" \
-		--fix "filelike bash | bashorder check --fix"
-	check "Portability" "filelike bash | bin/portable"
-	check "Test" "bin/batstest bin/.tests"
+	check "Order" "filelike bash | bashful order" \
+		--fix "filelike bash | bashful order --fix"
+	check "Portability" "filelike bash bats | bashful portable"
+	check "Test" "bin/check/batstest bin/.tests bin/*/.tests"
 BASH
 
 check "Actions: Lint" "actionlint"
 check "Actions: Audit" "zizmor --quiet .github"
-check "YAML: Format" "bin/yamlformat" \
-	--fix "bin/yamlformat --fix"
-check "Markdown: Lint" "bin/markdownlint" \
-	--fix "bin/markdownlint --fix"
-check "License" "bin/copyright" \
-	--fix "bin/copyright --fix"
-check "Secrets" "bin/secrets"
+check "YAML: Format" "bin/check/yamlformat" \
+	--fix "bin/check/yamlformat --fix"
+check "Markdown: Lint" "bin/check/markdownlint" \
+	--fix "bin/check/markdownlint --fix"
+check "License" "bin/check/copyright" \
+	--fix "bin/check/copyright --fix"
+check "Secrets" "bin/check/secrets"
 check "Dependencies" "osv-scanner scan source --recursive --allow-no-lockfiles ."
 
 group "Go" <<'GO'
-	check "Format" "bin/goformat" \
-		--fix "bin/goformat --fix"
+	check "Format" "bin/check/goformat" \
+		--fix "bin/check/goformat --fix"
 	check "Vet" "go vet ./..."
-	check "Diagnostics" "bin/godiagnostics"
+	check "Diagnostics" "bin/check/godiagnostics"
 	check "Lint" "golangci-lint run" \
 		--fix "golangci-lint run --fix"
-	check "Test" "bin/gotest"
-	check "CLI: Test" "bin/batstest"
+	check "Test" "bin/check/gotest"
+	check "CLI: Test" "bin/check/batstest"
 	check "Build" "goreleaser build --snapshot --clean"
 GO
 
 if command -v sshd >/dev/null || [[ -x /usr/sbin/sshd ]]; then
-	check "Remote: Localhost" "bin/batstest cmd/preflight/.tests/remote"
+	check "Remote: Localhost" "bin/check/batstest cmd/preflight/.tests/remote"
 else
 	skip "Remote: Localhost" "Needs sshd, which stands in for a second machine."
 fi
@@ -58,8 +57,8 @@ fi
 if [[ -n "${PREFLIGHT_REMOTE_MACOS:-}" ]]; then
 	mac() { check "$@" --remote macos --remote-setup bin/setup; }
 	group "macOS" <<-'MACOS'
-		mac "Go: Test" "bin/gotest"
-		mac "CLI: Bash 3.2: Test" "PATH=/bin:\$PATH bin/batstest"
+		mac "Go: Test" "bin/check/gotest"
+		mac "CLI: Bash 3.2: Test" "PATH=/bin:\$PATH bin/check/batstest"
 	MACOS
 else
 	skip "macOS" "Set PREFLIGHT_REMOTE_MACOS in mise.local.toml to a Mac's user@host:checkout."
@@ -68,8 +67,8 @@ fi
 if [[ -n "${PREFLIGHT_REMOTE_WINDOWS:-}" ]]; then
 	windows() { check "$@" --remote windows --remote-setup bin/setup; }
 	group "Windows" <<-'WINDOWS'
-		windows "Go: Test" "bin/gotest"
-		windows "CLI: Test" "bin/batstest"
+		windows "Go: Test" "bin/check/gotest"
+		windows "CLI: Test" "bin/check/batstest"
 	WINDOWS
 else
 	skip "Windows" "Set PREFLIGHT_REMOTE_WINDOWS in mise.local.toml to a Windows machine's user@host:checkout."

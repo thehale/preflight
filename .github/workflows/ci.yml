@@ -25,7 +25,6 @@ jobs:
         with:
           path: |
             ~/.local/share/mise/installs
-            ~/.cache/mise
             ~/.cache/go-build
             ~/go/pkg/mod
           key: mise-${{ runner.os }}-${{ hashFiles('mise.toml', 'go.sum') }}
@@ -37,7 +36,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           bin/setup
-          echo "$HOME/.local/share/mise/bin" >> "$GITHUB_PATH"
+          mise prune --tools --yes
           echo "$HOME/.local/share/mise/shims" >> "$GITHUB_PATH"
 
       - name: CI
