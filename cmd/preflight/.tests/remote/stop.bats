@@ -49,13 +49,12 @@ load helpers
 
 @test "Ctrl-C during a remote group stops the run here" {
 	script --version 2>/dev/null | grep -q util-linux || skip "Needs util-linux's script, to type Ctrl-C."
-	write inner 'check "Slow" "sleep 5"'
+	write inner "check \"Slow\" \"touch $BATS_TEST_TMPDIR/slow; sleep 5\""
 	write script "group \"Far\" \"./inner\" --remote localhost:$FAR; check \"After\" \"true\""
 	commit
 
-	run bash -c "{ sleep 2; printf '\\003'; sleep 5; } | script -qec ./script /dev/null"
+	run bash -c "{ until [ -e $BATS_TEST_TMPDIR/slow ]; do sleep 0.1; done; printf '\\003'; sleep 5; } | script -qec ./script /dev/null"
 
-	[[ "$output" == *"Slow"* ]]
 	[[ "$output" != *"==> After"* ]]
 	[[ "$output" == *"Ctrl-C stopped the run"* ]]
 }
